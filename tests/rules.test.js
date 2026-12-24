@@ -1,0 +1,24 @@
+const fs=require('fs'),assert=require('assert');
+const api=new Function(fs.readFileSync(__dirname+'/../src/data.js','utf8')+fs.readFileSync(__dirname+'/../src/rules.js','utf8')+'return {CARDS,STARTER,resolveRound,newMatch,findSet,senseiCounter,award,threshold,drawHand}')();
+const {CARDS,STARTER,resolveRound:R,newMatch,findSet,senseiCounter,award,drawHand}=api;
+const C=(el,v,col='red',pw=0)=>({el,v,col,pw});
+const M=()=>{const m=newMatch();m.p[0].hand=[C('fire',2),C('water',2)];m.p[1].hand=[C('fire',2),C('water',2)];return m};
+let n=0;const t=(name,f)=>{f();n++};
+t('cycle',()=>{for(const [a,b] of [['fire','snow'],['snow','water'],['water','fire']]){assert.equal(R(M(),C(a,2),C(b,12)).winner,0);assert.equal(R(M(),C(b,12),C(a,2)).winner,1)}});
+t('value and tie',()=>{assert.equal(R(M(),C('fire',5),C('fire',4)).winner,0);const m=M();assert.equal(R(m,C('fire',5),C('fire',5)).winner,-1);assert.equal(m.p[0].bank.length+m.p[1].bank.length,0)});
+t('low wins next round even if the card lost',()=>{const m=M();R(m,C('snow',10,'red',1),C('fire',2));assert(m.pend.low);assert.equal(R(m,C('water',3),C('water',9)).winner,0);assert(!m.pend.low)});
+t('plus2 only if scored, one round',()=>{const m=M();R(m,C('fire',10,'red',2),C('snow',2));assert.equal(m.pend.plus[0],2);assert.equal(R(m,C('water',3),C('water',4)).winner,0);assert.equal(m.pend.plus[0],0);const l=M();R(l,C('fire',10,'red',2),C('water',2));assert.equal(l.pend.plus[0],0)});
+t('minus2',()=>{const m=M();R(m,C('fire',10,'red',3),C('snow',2));assert.equal(m.pend.plus[1],-2);assert.equal(R(m,C('water',4),C('water',5)).winner,0)});
+t('swaps apply this round, scored card keeps printed element',()=>{const m=M();const r=R(m,C('water',9,'red',16),C('water',3));assert.deepEqual(r.el,['fire','fire']);assert.equal(r.winner,0);assert.equal(m.p[0].bank[0].el,'water');
+  assert.equal(R(M(),C('fire',9,'red',17),C('snow',2)).winner,1);/* snow->water, water beats fire */
+  assert.equal(R(M(),C('water',2),C('fire',9,'red',18)).winner,1); });
+t('swap direction',()=>{const r=R(M(),C('water',2),C('fire',9,'red',18));assert.deepEqual(r.el,['water','snow']);assert.equal(r.winner,1)});
+t('discard element: latest one',()=>{const m=M();m.p[1].bank=[C('snow',2,'red'),C('snow',3,'blue')];R(m,C('fire',10,'red',4),C('snow',2));assert.deepEqual(m.p[1].bank.map(c=>c.col),['red'])});
+t('discard one vs all color',()=>{const bank=()=>[C('snow',2,'red'),C('fire',3,'red'),C('water',3,'blue')];let m=M();m.p[1].bank=bank();R(m,C('fire',10,'blue',7),C('snow',2));assert.equal(m.p[1].bank.length,2);m=M();m.p[1].bank=bank();R(m,C('fire',10,'blue',19),C('snow',2));assert.deepEqual(m.p[1].bank.map(c=>c.col),['blue'])});
+t('block and auto-win',()=>{const m=M();let r=R(m,C('water',10,'red',14),C('fire',2));assert.equal(m.pend.block[1],'fire');assert(!r.end);const k=M();k.p[1].hand=[C('fire',2),C('fire',3)];r=R(k,C('water',10,'red',14),C('fire',2));assert.deepEqual(r.end,{seat:0,blocked:'fire'})});
+t('sets',()=>{assert(findSet([C('fire',2,'red'),C('fire',2,'blue'),C('fire',2,'green')]));assert(findSet([C('fire',2,'red'),C('water',2,'blue'),C('snow',2,'green')]));assert(!findSet([C('fire',2,'red'),C('fire',2,'red'),C('fire',2,'green')]));assert(!findSet([C('fire',2,'red'),C('water',2,'red'),C('snow',2,'green')]))});
+t('sensei always wins before black belt',()=>{const mine=CARDS.filter(c=>!c.pw);for(let g=0;g<400;g++){const used=[],m=M();let end=null,rounds=0;while(!end){const a=mine[Math.random()*mine.length|0];const r=R(m,a,senseiCounter(a,used));assert.equal(r.winner,1,JSON.stringify(a));end=r.end;assert(++rounds<40)}assert.equal(end.seat,1)}});
+t('belts',()=>{const s={rank:0,xp:0};award(s,false,true);assert.equal(s.rank,1);let w=1;while(s.rank<9){award(s,false,true);w++}assert.equal(w,45);assert.equal(s.xp,225);assert(!award(s,false,true));assert.equal(s.rank,9);assert(award(s,true,true));assert.equal(s.rank,10)});
+t('draw',()=>{const d=STARTER.map(i=>CARDS[i]),h=[];for(let k=0;k<200;k++){drawHand(h,d);assert.equal(h.length,5);assert.equal(new Set(h).size,5);h.splice(Math.random()*5|0,1)}});
+t('data',()=>{assert.equal(STARTER.length,12);assert(CARDS.every(c=>c.v>=2&&c.v<=12&&(!c.pw||c.v>=9)));assert.equal(new Set(CARDS.map(c=>c.pw)).size,25)});
+console.log(n,'rule tests passed;',CARDS.length,'cards,',CARDS.filter(c=>c.pw).length,'power cards');
