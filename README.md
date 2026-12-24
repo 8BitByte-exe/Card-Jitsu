@@ -12,3 +12,5 @@ Edit the files in `src/`, then run:
     node tests/rules.test.js
 
 `index.html` is generated, so don't edit it by hand. GitHub Pages serves it from the root of `main`.
+
+The background is `assets/dojo.webp`. Replace that file with another 16:9 picture to change it. The title on the home screen is `assets/title.webp`. The music is `assets/fight-music.mp3`.

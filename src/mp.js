@@ -12,10 +12,11 @@ const clean=n=>String(n==null?'':n).replace(/[<>&"'`]/g,'').trim().slice(0,14);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const SCREENS=['home','duel','tvlobby','pad'];
+const SCREENS=['home','deck','duel','tvlobby','pad'];
 function showScreen(id){
   for(const s of SCREENS)$('#'+s).hidden=s!==id;
   document.body.classList.toggle('tv',id==='duel'&&!!MP&&MP.role==='host');
+  fitDuel();
 }
 let toastT;
 function mpMsg(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},6000)}
@@ -86,6 +87,12 @@ async function hostStart(){
   startMusic();wake();
   showScreen('tvlobby');lobbyRender();
 }
+/* two players never share a colour: the wanted one if it's free, otherwise the first free one */
+const takenBy=pid=>[...MP.players.values()].filter(p=>p.pid!==pid&&p.online).map(p=>p.color);
+function freeColor(want,pid){
+  const t=takenBy(pid),ok=k=>Object.hasOwn(PENGUINS,k)&&!t.includes(k);
+  return typeof want==='string'&&ok(want)?want:Object.keys(PENGUINS).find(ok);
+}
 const seatOf=pid=>MP.seatPid.indexOf(pid);
 function hostMsg(conn,d){
   if(!MP||MP.role!=='host'||!d||typeof d!=='object')return;
@@ -104,7 +111,7 @@ function hostMsg(conn,d){
       if([...MP.players.values()].filter(x=>x.online).length>=2){send(conn,{t:'full',why:'full'});return}
       p={pid,name,t:Date.now(),online:true,off:0,conn:null};MP.players.set(pid,p);
     }
-    if(MP.main.status==='lobby')p.name=name;
+    if(MP.main.status==='lobby'){p.name=name;p.color=freeColor(d.color,pid)}
     if(p.conn&&p.conn!==conn){const old=p.conn;p.conn=null;try{old.close()}catch(e){}}
     p.conn=conn;conn.__pid=pid;p.online=true;p.off=0;p.seen=Date.now();
     const s=MP.main.status==='play'?seatOf(pid):-1;
@@ -117,6 +124,7 @@ function hostMsg(conn,d){
   p.seen=Date.now();
   if(!p.online){p.online=true;p.off=0;const s=seatOf(pid);if(s>=0){MP.main.off[s]=false;hw({off:MP.main.off.slice()})}}
   if(d.t==='ping'){send(conn,{t:'pong'})}
+  else if(d.t==='color'){if(MP.main.status==='lobby'&&freeColor(d.color,pid)===d.color)p.color=d.color;lobbyRender()}
   else if(d.t==='pick'){hostPick(p,d)}
   else if(d.t==='leave'){hostGone(p)}
 }
@@ -136,7 +144,7 @@ function hostGone(p){
 function sendState(p){
   if(!MP||!p||!p.conn)return;
   const m=MP.main,seat=m.status==='lobby'?-1:seatOf(p.pid),live=G&&G.mode==='tv'&&seat>=0&&m.status!=='lobby';
-  send(p.conn,{t:'state',code:MP.code,seat:seat>=0?seat:null,main:m,
+  send(p.conn,{t:'state',code:MP.code,color:p.color,taken:m.status==='lobby'?takenBy(p.pid):[],seat:seat>=0?seat:null,main:m,
     hand:live?G.m.p[seat].hand.map(c=>c.id):[],
     mine:live&&G.chosen[seat]?G.chosen[seat].id:null,
     left:m.phase==='choose'&&G?Math.max(0,G.deadline-Date.now()):0});
@@ -171,7 +179,7 @@ function lobbyRender(){
   }
   const pl=[...MP.players.values()].filter(p=>p.online).sort((a,b)=>a.t-b.t);
   for(const i of [0,1]){
-    const st=$('#lobbyStand'+i);if(!st.firstChild)st.innerHTML=fighterSVG(i?'macaroni':'gentoo',i?'#3f7ae0':'#d9434f');
+    const st=$('#lobbyStand'+i),k=pl[i]?pl[i].color:i?'red':'blue';if(st.dataset.color!==k){st.dataset.color=k;st.innerHTML=fighterSVG(PENGUINS[k])}
     $('#seatName'+i).textContent=pl[i]?pl[i].name:'Waiting…';
     st.classList.toggle('empty',!pl[i]);
   }
@@ -183,9 +191,11 @@ function hostBegin(){
   if(!MP||MP.main.status!=='lobby')return;
   const pl=[...MP.players.values()].filter(p=>p.online).sort((a,b)=>a.t-b.t).slice(0,2);
   if(pl.length<2)return;
+  /* fill the screen for the audience; browsers only allow this from a click, and some not at all */
+  try{const f=document.documentElement.requestFullscreen;f&&f.call(document.documentElement).catch(()=>{})}catch(e){}
   for(const p of [...MP.players.values()])if(!pl.includes(p)){try{p.conn&&p.conn.close()}catch(e){}MP.players.delete(p.pid)}
   MP.seatPid=pl.map(p=>p.pid);
-  MP.main.seats=pl.map(p=>({name:p.name}));
+  MP.main.seats=pl.map(p=>({name:p.name,color:p.color}));
   hw({status:'play',phase:'intro',round:1,deck:save.deck,off:[false,false],bank:[[],[]],pend:noPend(),last:null,end:null,lk:[false,false]});
   startTv();
 }
@@ -198,13 +208,13 @@ function startTv(){
   token++;stopClock();clearFx();startMusic();
   const names=MP.main.seats.map((s,i)=>s.name||'Player '+(i+1));
   const deck=save.deck==='starter'?STARTER.map(i=>CARDS[i]):CARDS.slice();
-  G={mode:'tv',m:newMatch(),deck,round:1,phase:'intro',turn:0,chosen:[null,null],lock:[false,false],used:[],names,deadline:0};
+  G={mode:'tv',m:newMatch(),deck,round:1,phase:'intro',turn:0,chosen:[null,null],lock:[false,false],used:[],names,colors:MP.main.seats.map(s=>s.color),deadline:0};
   showScreen('duel');
   $('#tvCode').hidden=false;$('#tvCode').textContent='Code '+MP.code;$('#btnFs').hidden=false;
   document.querySelectorAll('.ghost').forEach(g=>g.remove());
   $('#stage').classList.remove('finale');resetLeave();placeFighters();badges();rack(0);rack(1);setSlot(0);setSlot(1);
   $('#round').textContent='Round 1';$('#hand').innerHTML='';$('#banner').className='';
-  setRing(20000);tense=false;
+  setRing(20000);
   say(`${names[0]} vs ${names[1]}`,'Bow to your opponent');
   later(()=>{pose(0,'bow');pose(1,'bow')},700);
   later(()=>{SFX.gong();banner('Begin!','big')},1800);
@@ -212,7 +222,7 @@ function startTv(){
   clearInterval(MP.watch);MP.watch=setInterval(hostWatch,500);
 }
 function tvOpenRound(){
-  G.phase='choose';G.chosen=[null,null];G.lock=[false,false];tense=false;
+  G.phase='choose';G.chosen=[null,null];G.lock=[false,false];
   for(const i of [0,1])drawHand(G.m.p[i].hand,G.deck);
   G.deadline=Date.now()+20000;
   $('#round').textContent='Round '+G.round;
@@ -282,7 +292,7 @@ function mpBetween(r,w){
 }
 function tvEnding(end,last){
   const w=end.seat;
-  tense=false;stopClock();G.phase='over';
+  stopClock();G.phase='over';
   for(const i of [0,1])status(i);
   $('#stage').classList.remove('finale');
   const reason=end.reason||(end.set?'set':'blocked');
@@ -297,8 +307,8 @@ function tvEnding(end,last){
   }
   hw({phase:'over',status:'over',end:{seat:w,reason,blocked:end.blocked||null,set:(end.set||[]).map(c=>c.id)},bank:G.m.p.map(p=>p.bank.map(c=>c.id))});
   later(()=>{
-    const k=w==null?{kind:'gentoo',bg:'#f5c451'}:info(w);
-    show(`<div class="panel">${bust(k.kind,k.bg)}<h2>${esc(title)}</h2><p>${esc(why)}</p><div class="row" id="set"></div>${last?`<p class="quiet">${esc(last)}</p>`:''}
+    const k=w==null?{color:PENGUINS.yellow}:info(w);
+    show(`<div class="panel">${bust(k.color)}<h2>${esc(title)}</h2><p>${esc(why)}</p><div class="row" id="set"></div>${last?`<p class="quiet">${esc(last)}</p>`:''}
       <div class="row"><button class="btn primary" id="again">Rematch</button><button class="btn" id="dojo">End match</button></div></div>`);
     (end.set||[]).forEach(c=>$('#set').append(cardEl(c)));
     $('#again').onclick=hostRematch;
@@ -371,7 +381,7 @@ function padConnect(first){
       });
       const conn=peer.connect(NETID+P.code,{reliable:true,serialization:'json'});
       P.conn=conn;
-      conn.on('open',()=>send(conn,{t:'join',pid:PID,name:P.name}));
+      conn.on('open',()=>send(conn,{t:'join',pid:PID,name:P.name,color:save.color}));
       conn.on('data',d=>padMsg(conn,d));
       conn.on('close',()=>{if(P.conn===conn)padLost()});
       conn.on('error',()=>{});
@@ -394,6 +404,7 @@ function padMsg(conn,d){
   const prev=P.hand.map(c=>c.id),m=d.main;
   P.online=true;P.tries=0;P.loaded=true;
   P.main=m;P.seat=d.seat;P.mine=d.mine;
+  P.color=Object.hasOwn(PENGUINS,d.color)?d.color:save.color;P.taken=Array.isArray(d.taken)?d.taken:[];
   P.hand=(d.hand||[]).map(i=>CARDS[i]).filter(Boolean);
   P.fresh=P.hand.filter(c=>!prev.includes(c.id)).map(c=>c.id);
   if(P.sel!=null&&!P.hand.some(c=>c.id===P.sel))P.sel=null;
@@ -465,10 +476,10 @@ function padRender(){
   const seated=seat!=null&&m.status!=='lobby'&&m.status!=='closed';
   $('#padVs').hidden=$('#padRacks').hidden=!seated;
   const say2=(a,b='')=>{$('#padState').textContent=a;$('#padSub').textContent=b};
-  let arena=[],sig='none';
+  let arena=[],sig='none',lobby=false;
   if(seated){
     const op=1-seat;
-    const who=(el,i,tail)=>{el.innerHTML=bust(i?'macaroni':'gentoo',i?'#ffd2a6':'#f5c451')+'<b></b>';el.querySelector('b').textContent=names[i]+tail};
+    const who=(el,i,tail)=>{el.innerHTML=bust(PENGUINS[m.seats[i]&&m.seats[i].color]||PENGUINS[i?'red':'blue'])+'<b></b>';el.querySelector('b').textContent=names[i]+tail};
     who($('#padMe'),seat,' (you)');who($('#padOp'),op,'');
     $('#padRackMe').innerHTML=rackHTML(m.bank&&m.bank[seat]);$('#padRackOp').innerHTML=rackHTML(m.bank&&m.bank[op]);
     const opLocked=!!(m.lk&&m.lk[op]),opOff=!!(m.off&&m.off[op]);
@@ -501,7 +512,11 @@ function padRender(){
     }else say2('Waiting…','');
     if(m.phase!=='over')P.overSeen=false;
   }else if(!P.loaded)say2('Joining…');
-  else if(seat==null&&m.status==='lobby')say2('You’re in!','Waiting for the host to start the match.');
+  else if(seat==null&&m.status==='lobby'){
+    say2('You’re in!','Pick your penguin’s color while you wait for the host to start.');
+    lobby=true;sig='peng'+P.color;
+    const d=document.createElement('div');d.className='padpeng';d.innerHTML=fighterSVG(PENGUINS[P.color]);arena=[d];
+  }
   else if(seat==null)say2('This match is full','Two players are already fighting.');
   if(P.closed){say2('The host ended the match','Tap Leave to go back.');arena=[];sig='closed'}
   else if(!P.online&&P.loaded){
@@ -509,6 +524,12 @@ function padRender(){
     else say2('Reconnecting…','Hang on while we find the TV again.');
   }
   padArena(arena,sig);
+  const cp=$('#padColors');cp.hidden=!lobby||!P.online||P.closed;
+  const cs=P.color+'|'+(P.taken||[]).join();
+  if(!cp.hidden&&cp.dataset.sig!==cs){
+    cp.dataset.sig=cs;
+    swatches(cp,P.color,P.taken||[],k=>{save.color=k;persist();SFX.flip();send(P.conn,{t:'color',color:k})});
+  }
   padHand();
   padTime(P.end?P.end-Date.now():0);
 }

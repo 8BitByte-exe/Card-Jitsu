@@ -7,8 +7,11 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BELT_COLOR=[null,'#f4ecd8','#f0cd35','#ef8a2b','#35a86a','#3f7ae0','#d9434f','#8c55c9','#8a5a35','#14141a','#14141a'];
 
 const KEY='emberfrost-v2';
-let save={rank:0,xp:0,w:0,l:0,mute:false,music:true,deck:'all'};
+let save={rank:0,xp:0,w:0,l:0,mute:false,music:true,deck:'all',color:'blue',color2:'red'};
 try{Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const otherColor=(...not)=>pick(Object.keys(PENGUINS).filter(k=>!not.includes(k)));
+if(!Object.hasOwn(PENGUINS,save.color))save.color='blue';
+if(!Object.hasOwn(PENGUINS,save.color2)||save.color2===save.color)save.color2=otherColor(save.color);
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 
 let G=null,token=0,clock=null;
@@ -26,21 +29,35 @@ function dealOpponent(){
 }
 const beltLabel=()=>save.rank===10?'Ninja':save.rank?BELTS[save.rank]+' belt':'No belt yet';
 function info(i){
-  if(G.mode==='tv')return {kind:i?'macaroni':'gentoo',bg:i?'#ffd2a6':'#f5c451',name:G.names[i]||('Player '+(i+1)),sub:'',belt:i?'#3f7ae0':'#d9434f'};
-  const rival={kind:'macaroni',bg:'#ffd2a6'},you={kind:'gentoo',bg:'#f5c451'};
-  if(G.mode==='pvp')return {...(i?rival:you),name:'Player '+(i+1),sub:'',belt:null};
-  if(i===0)return {...you,name:'You',sub:beltLabel(),belt:BELT_COLOR[save.rank]};
-  return G.mode==='sensei'?{kind:'emperor',bg:'#7a5fb8',name:'Sensei',sub:'Master of the dojo',belt:'#14141a'}:{...rival,name:'Rival',sub:'Computer',belt:'#c9a46a'};
+  const color=PENGUINS[G.colors[i]]||SENSEI;
+  if(G.mode==='tv')return {color,name:G.names[i]||('Player '+(i+1)),sub:''};
+  if(G.mode==='pvp')return {color,name:'Player '+(i+1),sub:''};
+  if(i===0)return {color,name:'You',sub:beltLabel()};
+  return G.mode==='sensei'?{color,name:'Sensei',sub:'Master of the dojo'}:{color,name:'Rival',sub:'Computer'};
 }
 const solo=()=>G.mode==='cpu'||G.mode==='sensei';
 function say(a,b=''){
-  const el=$('#say');el.textContent='';
+  const el=$('#say');el.textContent='';el.classList.toggle('none',!a&&!b);
   const s=document.createElement('strong');s.textContent=a;el.append(s);
   if(b){const p=document.createElement('span');p.textContent=b;el.append(p)}
 }
 function banner(text,cls=''){
   const b=$('#banner');b.className='';b.textContent=text;void b.offsetWidth;b.className='show '+cls;
 }
+
+/* ---- fit the duel canvas to the screen ---- */
+function fitDuel(){
+  const d=$('#duel');if(d.hidden)return;
+  const cs=getComputedStyle(d),px=k=>parseFloat(cs[k])||0;
+  const W=d.clientWidth-px('paddingLeft')-px('paddingRight'),H=d.clientHeight-px('paddingTop')-px('paddingBottom');
+  if(W<=0||H<=0)return;
+  const tall=!document.body.classList.contains('tv')&&W/H<1.2;
+  const w=tall?900:1600,s=tall?Math.min(W/900,H/1200):Math.min(W/1600,H/900),h=tall?H/s:900;
+  const b=$('#board');b.classList.toggle('tall',tall);b.style.height=h+'px';
+  b.style.transform=`translate(${px('paddingLeft')+(W-w*s)/2}px,${px('paddingTop')+(H-h*s)/2}px) scale(${s})`;
+}
+addEventListener('resize',fitDuel);
+document.addEventListener('fullscreenchange',fitDuel);
 
 /* ---- fighters ---- */
 const fighter=i=>$('#f'+i);
@@ -52,8 +69,8 @@ function status(i,s){const f=fighter(i);f.classList.remove('frozen','soaked','si
 function placeFighters(){
   for(const i of [0,1]){
     const n=info(i),f=fighter(i);
-    f.className='fighter '+(i?'right':'left')+(n.kind==='emperor'?' master':'');
-    f.querySelector('.art').innerHTML=fighterSVG(n.kind,n.belt);
+    f.className='fighter '+(i?'right':'left');
+    f.querySelector('.art').innerHTML=fighterSVG(n.color);
     f.querySelector('.plate b').textContent=n.name;
     f.querySelector('.plate small').textContent=n.sub;
   }
@@ -95,7 +112,8 @@ function fly(el,fromRect,ms=360){
   if(reduced||!fromRect||!el.animate)return;
   const to=el.getBoundingClientRect();
   if(!to.width)return;
-  el.animate([{transform:`translate(${fromRect.left+fromRect.width/2-to.left-to.width/2}px,${fromRect.top+fromRect.height/2-to.top-to.height/2}px) scale(${fromRect.width/to.width}) rotate(-8deg)`},{transform:'none'}],{duration:ms,easing:'cubic-bezier(.2,.8,.3,1)'});
+  const k=to.width/el.offsetWidth||1;
+  el.animate([{transform:`translate(${(fromRect.left+fromRect.width/2-to.left-to.width/2)/k}px,${(fromRect.top+fromRect.height/2-to.top-to.height/2)/k}px) scale(${fromRect.width/to.width}) rotate(-8deg)`},{transform:'none'}],{duration:ms,easing:'cubic-bezier(.2,.8,.3,1)'});
 }
 
 /* ---- collected cards, top corners ---- */
@@ -112,7 +130,7 @@ function collect(i,card,done){
   const ghost=from.cloneNode(true);ghost.classList.add('ghost');ghost.classList.remove('win','flip');
   Object.assign(ghost.style,{left:a.left+'px',top:a.top+'px',width:a.width+'px',height:a.height+'px',fontSize:a.width/10+'px'});
   $('#duel').append(ghost);from.style.visibility='hidden';
-  ghost.animate([{transform:'none'},{transform:`translate(${b.left+b.width/2-a.left-a.width/2}px,${b.top+14-a.top-a.height/2}px) scale(${24/a.width}) rotate(360deg)`}],{duration:520,easing:'ease-in',fill:'forwards'});
+  ghost.animate([{transform:'none'},{transform:`translate(${b.left+b.width/2-a.left-a.width/2}px,${b.top+b.width/2-a.top-a.height/2}px) scale(${b.width/a.width}) rotate(360deg)`}],{duration:520,easing:'ease-in',fill:'forwards'});
   setTimeout(()=>ghost.remove(),560);
   later(done,500);
 }
@@ -177,13 +195,13 @@ function rivalChoose(){
 /* ---- a match ---- */
 function startDuel(mode){
   token++;stopClock();clearFx();startMusic();
-  G={mode,m:newMatch(),deck:deckFor(mode),round:1,phase:'intro',turn:0,chosen:[null,null],used:[]};
+  G={mode,m:newMatch(),deck:deckFor(mode),colors:[save.color,mode==='sensei'?'':mode==='pvp'?save.color2:otherColor(save.color)],round:1,phase:'intro',turn:0,chosen:[null,null],used:[]};
   drawHand(G.m.p[0].hand,G.deck);dealOpponent();
   showScreen('duel');$('#tvCode').hidden=true;$('#btnFs').hidden=true;
   document.querySelectorAll('.ghost').forEach(g=>g.remove());
   $('#stage').classList.remove('finale');resetLeave();placeFighters();badges();rack(0);rack(1);setSlot(0);setSlot(1);
   $('#round').textContent='Round 1';$('#hand').innerHTML='';$('#banner').className='';
-  setRing(20000);tense=false;
+  setRing(20000);
   say(mode==='sensei'?'Sensei awaits':'Bow to your opponent');
   later(()=>{pose(0,'bow');pose(1,'bow')},500);
   later(()=>{SFX.gong();banner('Begin!','big')},1300);
@@ -224,7 +242,7 @@ function choose(idx){
 }
 
 function reveal(){
-  G.phase='reveal';tense=true;
+  G.phase='reveal';
   const [a,b]=G.chosen;
   say('');SFX.drum();$('#duelCards').classList.add('shake');
   later(()=>{
@@ -248,11 +266,11 @@ function describeEv(ev,names,me){
 }
 const describe=ev=>describeEv(ev,[info(0).name,info(1).name],solo()?0:-1);
 
-/* where an attack starts and lands, in stage coordinates */
+/* where an attack starts and lands. Effects are drawn on an 800x450 grid laid over the canvas. */
 function spot(i,front){
-  const s=$('#stage').getBoundingClientRect(),f=fighter(i).querySelector('.art').getBoundingClientRect();
+  const s=$('#field').getBoundingClientRect(),f=fighter(i).querySelector('.art').getBoundingClientRect(),k=s.width/800||1;
   const x=front?(i?.2:.8):.5;
-  return {x:f.left-s.left+f.width*x,y:f.top-s.top+f.height*(front?.6:.55)};
+  return {x:(f.left-s.left+f.width*x)/k,y:(f.top-s.top+f.height*(front?.6:.55))/k};
 }
 
 function judge(){
@@ -311,7 +329,7 @@ function clash(r,w,before){
     });
   },350);
 }
-const floorY=i=>spot(i,false).y+fighter(i).querySelector('.art').offsetHeight*.4;
+const floorY=i=>spot(i,false).y+fighter(i).querySelector('.art').offsetHeight*.4/FX;
 function flash(){const s=$('#flash');s.classList.remove('go');void s.offsetWidth;s.classList.add('go')}
 function quake(){const s=$('#stage');s.classList.remove('quake');void s.offsetWidth;s.classList.add('quake')}
 function impact(l,el){
@@ -339,7 +357,7 @@ function finale(w,el,done){
 }
 
 function nextRound(){
-  G.round++;G.chosen=[null,null];G.turn=0;G.phase='choose';tense=false;
+  G.round++;G.chosen=[null,null];G.turn=0;G.phase='choose';
   const had=G.m.p[0].hand.slice(),had1=G.m.p[1].hand.slice();
   drawHand(G.m.p[0].hand,G.deck);dealOpponent();
   $('#round').textContent='Round '+G.round;
@@ -357,12 +375,11 @@ function show(html,cls=''){veil.className='veil '+cls;veil.innerHTML=html;veil.h
 const hide=()=>{veil.hidden=true;veil.innerHTML=''};
 function handoff(seat,note){
   const n=info(seat);
-  show(`<div class="panel">${bust(n.kind,n.bg)}<h2>Pass to Player ${seat+1}</h2><p>${note}</p><button class="btn primary" id="ok">Show my cards</button></div>`,'solid');
+  show(`<div class="panel">${bust(n.color)}<h2>Pass to Player ${seat+1}</h2><p>${note}</p><button class="btn primary" id="ok">Show my cards</button></div>`,'solid');
   $('#ok').onclick=()=>{hide();say(`Player ${seat+1}, choose your card`);startClock()};
 }
 function ending(end,last){
   const w=end.seat,mode=G.mode,youWin=mode!=='pvp'&&w===0;
-  tense=false;
   for(const i of [0,1])status(i);
   pose(w,'cheer');pose(1-w,'down');$('#stage').classList.remove('finale');
   const title=mode==='pvp'?`Player ${w+1} wins`:youWin?'You win!':(mode==='sensei'?'Sensei wins':'Rival wins');
@@ -381,14 +398,14 @@ function ending(end,last){
     :`${mode!=='pvp'&&w===1?'You hold':info(1-w).name+' holds'} only ${end.blocked} cards, and ${end.blocked} is blocked.`;
   later(()=>{
     const n=info(w);
-    show(`<div class="panel">${bust(n.kind,n.bg)}<h2>${title}</h2><p>${why}</p><div class="row" id="set"></div>${msg?`<p><b>${msg}</b></p>`:''}<p class="quiet">${last}</p>
+    show(`<div class="panel">${bust(n.color)}<h2>${title}</h2><p>${why}</p><div class="row" id="set"></div>${msg?`<p><b>${msg}</b></p>`:''}<p class="quiet">${last}</p>
       <div class="row"><button class="btn primary" id="again">Play again</button><button class="btn" id="dojo">Back to dojo</button></div></div>`);
     (end.set||[]).forEach(c=>$('#set').append(cardEl(c)));
     $('#again').onclick=()=>{hide();startDuel(mode)};
     $('#dojo').onclick=goHome;
   },2200);
 }
-function placeBelt(){fighter(0).querySelector('.art').innerHTML=fighterSVG('gentoo',BELT_COLOR[save.rank]);fighter(0).querySelector('.plate small').textContent=beltLabel()}
+function placeBelt(){fighter(0).querySelector('.plate small').textContent=beltLabel()}
 function rules(){
   show(`<div class="panel rules"><h2>How to play</h2>
    <p>Each player holds five cards from their deck. You have 20 seconds to pick one, or one is picked for you. Both cards are revealed together.</p>
@@ -407,11 +424,73 @@ function rules(){
   $('#ok').onclick=hide;
 }
 
+/* ---- choosing penguins ---- */
+function setColor(k){
+  save.color=k;if(save.color2===k)save.color2=otherColor(k);
+  persist();SFX.flip();home();
+  $('#homeColor [aria-pressed="true"]').focus({preventScroll:true});
+}
+function pickPair(){
+  show(`<div class="panel"><h2>Choose your penguins</h2>
+    <div class="pair"><div><div class="mini-peng" id="pp0"></div><b>Player 1</b><div id="ps0"></div></div><div><div class="mini-peng" id="pp1"></div><b>Player 2</b><div id="ps1"></div></div></div>
+    <div class="row"><button class="btn primary" id="ok">Start</button><button class="btn" id="no">Cancel</button></div></div>`);
+  const draw=()=>{
+    $('#pp0').innerHTML=fighterSVG(PENGUINS[save.color]);$('#pp1').innerHTML=fighterSVG(PENGUINS[save.color2]);
+    swatches($('#ps0'),save.color,[save.color2],k=>{save.color=k;persist();draw()});
+    swatches($('#ps1'),save.color2,[save.color],k=>{save.color2=k;persist();draw()});
+  };
+  draw();$('#no').onclick=()=>{hide();home()};$('#ok').onclick=()=>{hide();startDuel('pvp')};
+}
+
+/* ---- deck screen ---- */
+let deckTab='all';
+function powerLong(n){
+  if(n===1)return 'When played: next round, the lower number wins if the elements match.';
+  if(n===2)return 'If it wins: adds 2 to your next card.';
+  if(n===3)return 'If it wins: takes 2 off your opponent’s next card.';
+  if(DISCARD_EL[n])return `If it wins: discards one of your opponent’s scored ${DISCARD_EL[n]} cards.`;
+  if(DISCARD_COL[n])return `If it wins: discards one of your opponent’s scored ${DISCARD_COL[n]} cards.`;
+  if(BLOCK[n])return `If it wins: your opponent can’t play ${BLOCK[n]} next round.`;
+  if(SWAP[n])return `When played: ${SWAP[n][0]} cards count as ${SWAP[n][1]} this round.`;
+  return `If it wins: discards all of your opponent’s scored ${DISCARD_COL[n-12]} cards.`;
+}
+function deckRender(){
+  const all=deckFor('deck'),stacks=new Map();
+  for(const c of all){const k=[c.el,c.col,c.v,c.pw].join();const s=stacks.get(k);s?s.n++:stacks.set(k,{c,n:1})}
+  const tabs=[['all','All',all.length],...ELS.map(e=>[e,NAME[e],all.filter(c=>c.el===e).length]),['power','Power',all.filter(c=>c.pw).length]];
+  $('#deckTabs').innerHTML='';
+  for(const [k,label,n] of tabs){
+    const b=document.createElement('button');b.className='btn small';b.textContent=`${label} (${n})`;b.setAttribute('aria-pressed',String(k===deckTab));
+    b.onclick=()=>{deckTab=k;deckRender()};$('#deckTabs').append(b);
+  }
+  const cols=Object.values(COLOR),list=[...stacks.values()].filter(({c})=>deckTab==='all'||(deckTab==='power'?c.pw:c.el===deckTab));
+  list.sort((a,b)=>ELS.indexOf(a.c.el)-ELS.indexOf(b.c.el)||a.c.v-b.c.v||a.c.pw-b.c.pw||cols.indexOf(a.c.col)-cols.indexOf(b.c.col));
+  $('#deckInfo').textContent=`${all.length} cards, ${stacks.size} different. Tap a card to see what it does.`;
+  const g=$('#deckGrid');g.innerHTML='';
+  for(const e of ELS){
+    const own=list.filter(s=>s.c.el===e);if(!own.length)continue;
+    const h=document.createElement('h2');h.innerHTML=glyph(e)+NAME[e];g.append(h);
+    const row=document.createElement('div');row.className='deckrow';g.append(row);
+    for(const {c,n} of own){
+      const b=cardEl(c,'button');
+      if(n>1){const i=document.createElement('i');i.className='copies';i.textContent='×'+n;b.append(i);b.setAttribute('aria-label',b.getAttribute('aria-label')+`, ${n} copies`)}
+      b.onclick=()=>deckCard(c,n,b);row.append(b);
+    }
+  }
+  document.querySelectorAll('[data-deck]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.deck===save.deck)));
+}
+function deckCard(c,n,from){
+  const beaten=BEATS[c.el],loses=ELS.find(e=>BEATS[e]===c.el);
+  show(`<div class="panel deckcard"><div id="dc"></div><h2>${NAME[c.el]} ${c.v}</h2><p>${cap(c.col)}. Beats ${beaten}, loses to ${loses}.</p>${c.pw?`<p><b>${powerLong(c.pw)}</b></p>`:''}<p class="quiet">${n===1?'1 copy':n+' copies'} in this deck</p><button class="btn primary" id="ok">Close</button></div>`);
+  $('#dc').append(cardEl(c));$('#ok').onclick=()=>{hide();from.focus({preventScroll:true})};
+}
+
 /* ---- home ---- */
 function home(){
   const r=save.rank;
-  $('#homeHare').innerHTML=fighterSVG('gentoo',BELT_COLOR[r]);
-  $('#homeOwl').innerHTML=fighterSVG('emperor','#14141a');
+  $('#homeHare').innerHTML=fighterSVG(PENGUINS[save.color]);
+  $('#homeOwl').innerHTML=fighterSVG(SENSEI);
+  swatches($('#homeColor'),save.color,[],setColor);
   $('#beltNow').textContent=beltLabel();
   $('#belts').innerHTML=BELTS.slice(1,10).map((n,i)=>`<li class="${r>i?'got':''}"><span class="belt" style="--c:${BELT_COLOR[i+1]}"></span>${n}</li>`).join('');
   let pct=100,note='Challenge Sensei to become a ninja.';
@@ -446,13 +525,15 @@ $('#btnReset').onclick=e=>{
 $('#btnRules').onclick=rules;
 $('#btnBelts').onclick=()=>startDuel('cpu');
 $('#btnSensei').onclick=()=>startDuel('sensei');
-$('#btnPvp').onclick=()=>startDuel('pvp');
-document.querySelectorAll('[data-deck]').forEach(b=>b.onclick=()=>{save.deck=b.dataset.deck;persist();home()});
+$('#btnPvp').onclick=pickPair;
+$('#btnDeck').onclick=()=>{showScreen('deck');$('#deck').scrollTop=0;deckRender()};
+$('#btnDeckBack').onclick=()=>{showScreen('home');home()};
+document.querySelectorAll('[data-deck]').forEach(b=>b.onclick=()=>{save.deck=b.dataset.deck;persist();home();if(!$('#deck').hidden)deckRender()});
 document.querySelectorAll('.sound').forEach(b=>b.onclick=()=>{save.mute=!save.mute;persist();syncSound();SFX.flip()});
-document.querySelectorAll('.music').forEach(b=>b.onclick=()=>{save.music=!save.music;persist();syncSound();if(save.music)startMusic();else stopMusic()});
+document.querySelectorAll('.music').forEach(b=>b.onclick=()=>{save.music=!save.music;persist();syncSound();if(!save.music)pauseMusic();else if(G||MP)startMusic()});
 addEventListener('keydown',e=>{
   if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
   if(G&&G.mode!=='tv'&&veil.hidden&&/^[1-5]$/.test(e.key))choose(+e.key-1);
 });
-document.querySelectorAll('.scene').forEach(s=>s.insertAdjacentHTML('afterbegin',dojoSVG()));
+document.querySelectorAll('.scene,.playfield').forEach(s=>s.insertAdjacentHTML('afterbegin',dojoBG()));
 home();

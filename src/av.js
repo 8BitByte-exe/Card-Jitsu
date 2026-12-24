@@ -1,5 +1,5 @@
-/* ===== sound and original music ===== */
-let ac,musicBus,musicTimer=null,step=0,nextAt=0,tense=false;
+/* ===== sound and music ===== */
+let ac,track=null,trackGain=null;
 function audio(){
   try{
     ac=ac||new (window.AudioContext||window.webkitAudioContext)();
@@ -45,49 +45,39 @@ const fxs={
 };
 const SFX=Object.fromEntries(Object.entries(fxs).map(([k,f])=>[k,()=>{if(!save.mute)f()}]));
 
-/* an original four-bar dojo loop: plucked strings over a soft drum */
-const SCALE={a:146.830,b:164.810,c:196,d:220,e:246.940,f:293.660,g:329.630,h:392,i:440,j:493.880};
-const MELODY=('f . . h i . h . g . f . d . . . '+
-              'g . . i j . i . h . g . f . . . '+
-              'i . h . g . f . d . f . g . . . '+
-              'f . d . c . d . f . . . . . . .').split(' ');
-const BASS=['a','d','c','a'];
-function schedule(){
-  const a=audio();if(!a)return;
-  const beat=60/(tense?132:92)/2;
-  while(nextAt<a.currentTime+.25){
-    const s=step%64,bar=Math.floor(s/16),m=MELODY[s];
-    const o={at:nextAt,out:musicBus};
-    if(!tense&&m&&m!=='.'){note(SCALE[m],.7,{...o,vol:.5});note(SCALE[m]*2,.25,{...o,type:'sine',vol:.14})}
-    if(s%8===0)note(SCALE[BASS[bar]]/2,1.600,{...o,type:'sine',vol:.55});
-    if(s%8===0||s%16===11)note(95,.22,{...o,type:'sine',vol:.8,to:45});
-    if(tense?s%2===0:s%8===4)note(820,.04,{...o,type:'square',vol:.08});
-    if(tense&&s%4===2)note(SCALE.a,.2,{...o,vol:.3});
-    step++;nextAt+=beat;
-  }
-}
+/* the fight music is a file: replace assets/fight-music.mp3 to change it. It loads only when music first starts,
+   so phones never download it */
+const MUSIC_VOL=.32;
 function startMusic(){
-  if(musicTimer||!save.music)return;
-  const a=audio();if(!a)return;
-  musicBus=a.createGain();musicBus.gain.value=.16;musicBus.connect(a.destination);
-  step=0;nextAt=a.currentTime+.05;musicTimer=setInterval(schedule,80);
+  if(!save.music)return;
+  if(!track){
+    track=new Audio('assets/fight-music.mp3');track.loop=true;track.volume=MUSIC_VOL;
+    /* iPhones and iPads ignore volume on the element, so set the level through Web Audio when served from a site */
+    const a=/^https?:/.test(location.protocol)&&audio();
+    if(a)try{
+      trackGain=a.createGain();trackGain.gain.value=MUSIC_VOL;
+      a.createMediaElementSource(track).connect(trackGain).connect(a.destination);track.volume=1;
+    }catch(e){}
+  }
+  audio();
+  if(track.paused)track.play().catch(()=>{});
 }
-function stopMusic(){
-  clearInterval(musicTimer);musicTimer=null;
-  if(musicBus){musicBus.disconnect();musicBus=null}
-}
-addEventListener('visibilitychange',()=>{if(document.hidden)stopMusic();else if(G)startMusic()});
+function pauseMusic(){if(track)track.pause()}
+function stopMusic(){if(track){track.pause();track.currentTime=0}}
+addEventListener('visibilitychange',()=>{if(document.hidden)pauseMusic();else if(G||(MP&&MP.role==='host'))startMusic()});
 
 /* ===== element attacks, drawn on the stage canvas ===== */
+const FX=2;                                   /* canvas pixels per effect unit */
 let parts=[],attacks=[],rings=[],stars=[],fxOn=false,cv,cx;
 const PAL={fire:['#ff5a2a','#ff9a2f','#ffd45e','#fff1b0'],water:['#2f7de0','#48b0ff','#9fdcff','#eaf8ff'],snow:['#ffffff','#e4f6ff','#b8ddff'],tie:['#fff1c4','#f5c451','#ffffff']};
 const R=(a,b)=>a+Math.random()*(b-a);
 function part(x,y,vx,vy,r,c,life=1,g=0,fade=.025,shape=0){parts.push({x,y,vx,vy,r,c,life,g,fade,shape,a:R(0,6.280)})}
 function sizeCanvas(){
   cv=$('#fxc');cx=cv.getContext('2d');
-  const d=Math.min(devicePixelRatio||1,2);
-  if(cv.width!==Math.round(cv.clientWidth*d)||cv.height!==Math.round(cv.clientHeight*d)){cv.width=cv.clientWidth*d;cv.height=cv.clientHeight*d}
-  cx.setTransform(d,0,0,d,0,0);
+  const k=cv.getBoundingClientRect().width/cv.clientWidth||1;          /* screen pixels per canvas pixel */
+  const d=Math.max(.5,Math.min((devicePixelRatio||1)*k,1.6));
+  if(cv.width!==Math.round(cv.clientWidth*d)||cv.height!==Math.round(cv.clientHeight*d)){cv.width=Math.round(cv.clientWidth*d);cv.height=Math.round(cv.clientHeight*d)}
+  cx.setTransform(d*FX,0,0,d*FX,0,0);
 }
 function burst(el,x,y,n=80){
   for(let i=0;i<n;i++){
@@ -204,7 +194,7 @@ function chooseMove(el){
 function attack(el,move,from,to,{s=1,delay=0,floor}={},land){
   if(reduced){land&&land();return}
   sizeCanvas();
-  attacks.push({el,move,from,to,land,s,floor:floor??cv.clientHeight*.92,dir:Math.sign(to.x-from.x)||1,t:performance.now()+delay});
+  attacks.push({el,move,from,to,land,s,floor:floor??cv.clientHeight/FX*.92,dir:Math.sign(to.x-from.x)||1,t:performance.now()+delay});
   kick();
 }
 /* power gathering around the winner before a finishing move */
@@ -219,7 +209,7 @@ function charge(el,at){
 }
 function kick(){if(!fxOn&&cv){fxOn=true;requestAnimationFrame(frame)}}
 function frame(now){
-  const W=cv.clientWidth,H=cv.clientHeight;
+  const W=cv.clientWidth/FX,H=cv.clientHeight/FX;
   cx.clearRect(0,0,W,H);
   attacks=attacks.filter(k=>{
     if(now<k.t)return true;

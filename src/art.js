@@ -6,93 +6,79 @@ const GLYPH={
 };
 const glyph=e=>`<svg viewBox="0 0 32 32" aria-hidden="true">${GLYPH[e]}</svg>`;
 
-function dojoSVG(){
-  let s='<svg class="dojo" viewBox="0 0 800 500" preserveAspectRatio="xMidYMax slice" aria-hidden="true">';
-  s+='<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2554"/><stop offset=".6" stop-color="#b9567a"/><stop offset="1" stop-color="#f4a261"/></linearGradient><linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b1f17"/><stop offset="1" stop-color="#7a4329"/></linearGradient><linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5a32"/><stop offset="1" stop-color="#c98f52"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="#ffd27a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>';
-  s+='<rect width="800" height="370" fill="url(#wall)"/>';
-  /* round window on the mountains */
-  s+='<g><circle cx="400" cy="190" r="128" fill="url(#sky)"/><circle cx="448" cy="140" r="26" fill="#ffe9b8"/><path d="M292 150q10-18 30-8 14-20 34-4 24-2 22 14h-84z" fill="#f4c6c0" stroke="#160d14" stroke-width="3"/><clipPath id="win"><circle cx="400" cy="190" r="128"/></clipPath><g clip-path="url(#win)"><path d="M262 300l80-112 44 56 50-84 110 140z" fill="#453462" stroke="#160d14" stroke-width="5"/><path d="M420 188l16-28 22 29-12-5-9 9-7-9z" fill="#f4ecd8"/><path d="M262 330q70-58 140-24t140-30v60H262z" fill="#2a1f40" stroke="#160d14" stroke-width="5"/></g><circle cx="400" cy="190" r="134" fill="none" stroke="#2a140e" stroke-width="14"/><path d="M400 62v256M272 190h256" stroke="#2a140e" stroke-width="4" opacity=".55"/></g>';
-  /* paper screens */
-  for(const x of [34,618]){
-    s+=`<rect x="${x}" y="74" width="148" height="270" fill="#efdcb4"/>`;
-    for(let i=0;i<=3;i++)s+=`<path d="M${x+i*49.300} 74v270" stroke="#4a2718" stroke-width="7"/>`;
-    for(let j=0;j<=5;j++)s+=`<path d="M${x} ${74+j*54}h148" stroke="#4a2718" stroke-width="5"/>`;
-  }
-  /* beams */
-  s+='<rect width="800" height="46" fill="#24110c"/><rect y="46" width="800" height="10" fill="#5a2f1c"/>';
-  for(const x of [8,206,576,772])s+=`<rect x="${x}" y="46" width="22" height="304" fill="#2a140e"/>`;
-  /* element banners */
-  for(const [x,e,c] of [[232,'fire','#8e2b22'],[528,'water','#1f4c7a']])
-    s+=`<g><path d="M${x} 92h42v168l-21-18-21 18z" fill="${c}" stroke="#14080a" stroke-width="5"/><path d="M${x-6} 92h54" stroke="#d8a648" stroke-width="7" stroke-linecap="round"/><g transform="translate(${x+4} 128) scale(1.050)">${GLYPH[e]}</g></g>`;
-  /* lanterns */
-  for(const [x,l] of [[128,62],[400,26],[672,62]])
-    s+=`<g class="lantern"><path d="M${x} 46v${l-30}" stroke="#14080a" stroke-width="3"/><circle cx="${x}" cy="${l+18}" r="62" fill="url(#glow)"/><ellipse cx="${x}" cy="${l+18}" rx="21" ry="26" fill="#e4572e" stroke="#14080a" stroke-width="4"/><path d="M${x-19} ${l+9}h38M${x-21} ${l+20}h42M${x-18} ${l+31}h36" stroke="#ffb45e" stroke-width="2" opacity=".8"/><rect x="${x-12}" y="${l-12}" width="24" height="7" rx="2" fill="#14080a"/><rect x="${x-12}" y="${l+42}" width="24" height="7" rx="2" fill="#14080a"/></g>`;
-  /* floor and mat */
-  s+='<rect y="344" width="800" height="156" fill="url(#floor)"/><rect y="344" width="800" height="12" fill="#2a140e"/>';
-  for(let i=-6;i<=6;i++)s+=`<path d="M${400+i*62} 356L${400+i*128} 500" stroke="#6b4022" stroke-width="2" opacity=".55"/>`;
-  s+='<ellipse cx="400" cy="432" rx="330" ry="58" fill="#4e6b45"/><ellipse cx="400" cy="432" rx="330" ry="58" fill="none" stroke="#d8c38c" stroke-width="7"/><ellipse cx="400" cy="432" rx="118" ry="24" fill="none" stroke="#d8c38c" stroke-width="3" opacity=".7"/>';
-  return s+'</svg>';
-}
+/* the background is a picture: replace assets/dojo.webp (16:9) to change it */
+const dojoBG=()=>'<img class="dojo" src="assets/dojo.webp" alt="" draggable="false">';
 
 const INK='#160d14';
-const O=`stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"`;
-/* open eye that blinks, a knocked-out cross and a joyful arch; CSS shows one at a time */
-function eyes(pts,brow){
-  let open='',ko='',joy='';
-  for(const [x,y,r] of pts){
-    open+=`<g class="lid"><circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="2.500"/><circle cx="${x+2}" cy="${y+.5}" r="${r*.58}" fill="${INK}"/><circle cx="${x+3.500}" cy="${y-2}" r="${r*.22}" fill="#fff"/></g>`;
-    ko+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="2.500"/><path d="M${x-4} ${y-4}l8 8m0-8l-8 8" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`;
-    joy+=`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="2.500"/><path d="M${x-5} ${y+2}q5-8 10 0" fill="none" stroke="${INK}" stroke-width="3.500" stroke-linecap="round"/>`;
-  }
-  return `<g class="ex ex-open">${open}</g><g class="ex ex-ko">${ko}</g><g class="ex ex-joy">${joy}</g><path class="brow" d="${brow}" fill="none" stroke="${INK}" stroke-width="5.500" stroke-linecap="round"/>`;
-}
-const beak=(top,low,mouth)=>`<g class="beak-low"><path d="${low}" fill="${mouth}" ${O}/></g><path d="${top}" fill="${mouth}" ${O}/>`;
-const skull=`<ellipse cx="106" cy="82" rx="43" ry="41" fill="#262b3d" ${O}/><path d="M74 66q10-20 32-22" fill="none" stroke="#56607f" stroke-width="6" stroke-linecap="round"/>`;
-/* three real species, so each fighter has its own silhouette and markings */
-const LOOK={
-  gentoo:{gi:'#f4ead2',shade:'#d8c6a0',trim:'#c93b48',foot:'#f08a3c',chest:'#fbfdff',
-    head:`${skull}<path d="M84 63q14-25 41-18 22 7 24 25-18-13-33-8-17 6-32 1z" fill="#fbfdff"/><path d="M100 109q26 8 45-10-5 25-33 24z" fill="#262b3d"/>
-      <path d="M72 62q36-12 76 2l-1 11q-38-13-75 0z" fill="#c93b48" ${O}/><path d="M74 66l-31-9 12 13-15 10 34-6z" fill="#c93b48" ${O}/>
-      ${beak('M135 86q22-5 52 9-25 4-50 4z','M137 98q18 3 42 1-18 13-40 9z','#f5793b')}<path d="M172 91q9 1 15 4l-13 2z" fill="${INK}"/>
-      ${eyes([[113,83,9.500],[136,82,8]],'M101 70l20 7M128 76l18-6')}`},
-  macaroni:{gi:'#1f7478',shade:'#155559',trim:'#f0b44c',foot:'#e89090',chest:'#fbfdff',
-    head:`${skull}<path d="M86 104q24 16 58-2-6 24-34 23-20-3-24-21z" fill="#262b3d"/>
-      ${beak('M134 85q18-12 36 0 13 9 9 17-20-6-44 0z','M137 101q20-4 38 3-18 16-36 8z','#b8472f')}<path d="M135 100q-4 7 3 12" fill="none" stroke="#f0a0a8" stroke-width="6" stroke-linecap="round"/>
-      ${eyes([[111,81,9],[134,80,7.500]],'M99 70l20 8M127 77l17-8')}
-      <g class="crest"><path d="M134 62Q108 40 56 40l24 9-44 9 36 4-30 19 40-9-12 17q34-14 66-19z" fill="#ffb62e" ${O}/><path d="M128 60q-30-10-62-8M118 63q-24-1-48 9" fill="none" stroke="#ffe27a" stroke-width="4" stroke-linecap="round"/></g>`},
-  emperor:{gi:'#62429a',shade:'#472d75',trim:'#e8b54a',foot:'#6b6274',chest:'#fff3c4',
-    head:`${skull}<path d="M72 82q17-8 28 7 6 20-8 35-20-6-20-42z" fill="#ffae2b"/><path d="M76 96q10 2 16 12 0 9-6 16-10-10-10-28z" fill="#ffe27a"/>
-      ${beak('M136 87q30-3 58 17-32-9-57-6z','M138 98q27 0 49 13-28 0-48-4z','#35303f')}<path d="M140 101q20 0 36 7" fill="none" stroke="#f08a6c" stroke-width="3.500" stroke-linecap="round"/>
-      ${eyes([[113,82,9],[135,82,7.500]],'M100 72l21 5M127 76l18-4')}
-      <g fill="none" stroke="#e8b54a" stroke-width="3"><path d="M101 86a13 13 0 0 0 25 0zM127 86a10 10 0 0 0 19 0zM101 86l-28-8"/></g>
-      <path d="M97 67q13-11 27-3M128 63q11-6 21 3" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`}
-};
-const flipper=(d,line)=>`<path d="${d}" fill="#262b3d" ${O}/><path d="${line}" fill="none" stroke="#56607f" stroke-width="5" stroke-linecap="round"/>`;
-function fighterSVG(kind,belt){
-  const L=LOOK[kind],cord=belt||'#b9936a';
-  const foot=x=>`<path d="M${x-13} 226q-4 8-2 14l-13 7q4 6 14 3 4 5 12 1 9 4 14-1 10 2 12-4l-14-7q2-6-2-13z" fill="${L.foot}" ${O}/>`;
+const O=`stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`;
+/* one penguin for everybody: colour is the only thing that changes */
+const PENGUINS={red:'#e2483f',orange:'#f5862c',yellow:'#f6c63a',green:'#46ab52',teal:'#25aba4',blue:'#3f86e8',purple:'#8f5bd0',pink:'#f07fb0',brown:'#9a6540',lime:'#a5cf3c'};
+const SENSEI='#6f7694';                       /* only Sensei wears this one */
+const CREAM='#fff6e0',ORANGE='#ffa52e',ORANGE_LOW='#e37d1c';
+const BEAK='M87 113Q90 98 112 98Q138 98 156 103Q172 107 171 118Q170 128 154 130Q132 135 112 133Q88 130 87 113Z';       /* belly; beak and feet */
+/* faces: both eyes are one white shape, and that shape squashes and stretches to show the mood; the closed beak
+   gets a mouth line only when attacking, hit or winning. CSS shows one of each at a time */
+const SMALL='transform="translate(108 88) scale(.72) translate(-118 -94)"';
+const eye=(cls,d,inner)=>`<g class="ex ex-${cls}"><g ${SMALL}><path d="${d}" fill="#fff" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>${inner}</g></g>`;
+/* tall pupils, low beside the beak and turned toward the opponent */
+const pupils=(ry,...p)=>`<g class="look" fill="${INK}">${p.map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="6" ry="${ry}"/>`).join('')}</g>`;
+const line=(cls,d)=>`<path class="${cls}" d="${d}" fill="none" stroke="${INK}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+/* closed eyes are plain lines, never a sliver of white */
+const SHUT=line('','M81 86q12 9 24 0')+line('','M114 86q12 9 24 0');
+const FACE=`<g class="ex ex-open"><g class="lid">${eye('w','M118 64C110 54 77 54 77 84Q79 108 96 124H146Q159 106 160 84C160 54 126 54 118 64Z',pupils(10,[116,93],[142,93]))}</g><g class="lidline">${SHUT}</g></g>
+  ${eye('fierce','M73 67Q97 70 118 85Q139 70 163 67Q165 100 146 124H96Q74 102 73 67Z',pupils(7,[112,97],[138,96]))}
+  ${eye('ko','M116 68C108 44 70 50 73 84Q76 108 96 124H146Q158 106 158 88C157 68 128 62 116 68Z',line('','M86 74l16 16m0-16l-16 16M131 80l13 13m0-13l-13 13'))}
+  <g class="ex ex-joy">${line('','M81 91q12-21 24 0')}${line('','M114 91q12-21 24 0')}</g>
+  <g class="ex ex-shut">${SHUT}</g>
+  <g class="beak"><path d="${BEAK}" fill="${ORANGE}"/><path d="M87 115Q108 125 138 122Q160 121 172 113Q172 128 154 130Q132 135 112 133Q88 130 87 115Z" fill="${ORANGE_LOW}"/>
+   <path d="M104 106Q124 103 146 107" fill="none" stroke="#ffd291" stroke-width="5" stroke-linecap="round"/><path d="${BEAK}" fill="none" ${O}/>
+   ${line('m-fierce','M156 120Q136 111 116 121')}${line('m-hurt','M156 118q-7-6-14 0t-14 0-14 0')}${line('m-joy','M157 114Q136 131 113 112')}</g>`;
+/* head and body are one piece: a rounded cone that widens into the body. Light comes from the front, so the
+   back edge, the underside and anything below the beak or belt fall into shadow */
+const CONE='M103 34C130 34 145 62 148 94C151 124 164 150 164 188C164 224 140 240 102 240C62 240 40 224 40 188C40 150 53 124 57 94C61 62 76 34 103 34Z';
+const BELLY='M116 140C138 154 148 230 106 233C64 232 66 158 86 140Q101 134 116 140Z';
+/* each colour gets its own richer, darker shadow instead of a grey film */
+const dark=c=>'#'+[[1,.83],[3,.74],[5,.85]].map(([i,k])=>Math.round(parseInt(c.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('');
+let torsoN=0;
+const torso=c=>{const id='to'+(++torsoN),under='<ellipse cx="127" cy="127" rx="32" ry="15"/><path d="M30 198Q100 219 174 198V250H30Z"/>';
+  return `<clipPath id="${id}"><path d="${CONE}"/></clipPath><clipPath id="${id}b"><path d="${BELLY}"/></clipPath><path d="${CONE}" fill="${c}"/>
+    <g clip-path="url(#${id})"><g fill="${dark(c)}"><path d="M96 20C82 54 78 82 73 104C69 124 60 138 42 147H10V20Z"/>${under}</g>
+     <path d="${BELLY}" fill="${CREAM}"/><g clip-path="url(#${id}b)" fill="#dcc9a6">${under}</g>
+     <path d="M112 46Q121 50 126 58" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="7" stroke-linecap="round"/></g>
+    <path d="${CONE}" fill="none" ${O}/>`};
+function fighterSVG(c){
+  const foot=(x,t)=>`<g class="${t}"><path d="M${x-20} 248q-6-20 14-24 26-1 34 24z" fill="${ORANGE}" ${O}/><path d="M${x-19} 245.500q-1-4 0-7 20 4 41 0l4 7z" fill="${ORANGE_LOW}"/></g>`;
+  /* the outline is left open at the shoulder, so the fin grows out of the body */
+  const FIN='M-9.5-16Q20-21 52-13Q72-7 69 5Q62 18 36 18Q14 20-9.5 16';
+  const LINE={'arm-back':'M10-18.500Q30-19 52-13Q72-7 69 5Q62 18 36 18Q14 20-9.5 16','arm-front':'M-9.5-16Q20-21 52-13Q72-7 69 5Q62 18 36 18Q22 19 10 18.500'};
+  const fin=(cls,x,y)=>`<g class="${cls}"><g transform="translate(${x} ${y}) scale(.85)"><path d="${FIN}Q-18 0-9.5-16Z" fill="${c}"/><path d="M12 19Q42 11 69 1Q68 18 36 18Z" fill="${dark(c)}"/><path d="${LINE[cls]}" fill="none" ${O}/></g></g>`;
+  const W=`fill="#fff" ${O}`;
   return `<svg viewBox="0 0 200 260" aria-hidden="true">
-  <ellipse cx="103" cy="248" rx="68" ry="10" fill="#000" opacity=".32"/>
+  <ellipse cx="102" cy="249" rx="68" ry="9" fill="#000" opacity=".28"/>
   <g class="rig">
-   ${foot(78)}${foot(132)}
+   ${foot(64,'foot-back')}${foot(130,'foot-front')}
    <g class="upper">
-    <path d="M68 196L34 228l40-6z" fill="#262b3d" ${O}/>
-    <g class="arm-back">${flipper('M84 126Q52 134 36 180q-4 12 7 11 30-12 48-44z','M76 138q-20 12-31 40')}</g>
-    <path d="M80 100C76 128 52 152 54 192c2 32 24 44 52 44s50-14 50-46c0-36-20-62-24-90z" fill="#262b3d" ${O}/>
-    <path d="M106 108c-6 24-26 46-26 80 0 28 16 43 34 42 24-2 37-19 35-45-2-32-17-54-21-77z" fill="${L.chest}"/>
-    <path d="M82 122Q60 150 58 190l4 18q18 8 34 8l6-58-10-38zM136 122q14 28 17 66l-6 22q-14 6-28 5l-2-55 8-36z" fill="${L.gi}" ${O}/>
-    <path d="M66 176q0 20 6 30 10 5 20 6l2-18q-18-4-28-18z" fill="${L.shade}"/>
-    <path d="M93 120l26 46M135 120l-16 40" fill="none" stroke="${L.trim}" stroke-width="7" stroke-linecap="round"/>
-    <path d="M56 184q48 14 98-2l1 16q-49 17-97 1z" fill="${cord}" ${O}/>
-    <path d="M112 196l-13 34 14 3 8-32zM122 196l18 29 12-8-20-24z" fill="${cord}" ${O}/><circle cx="117" cy="196" r="8" fill="${cord}" ${O}/>
-    <g class="head">${L.head}</g>
-    <g class="arm-front">${flipper('M112 128q36 2 58 36 7 13-6 14-32-4-56-28z','M126 140q22 6 36 27')}</g>
+    ${torso(c)}
+    <path d="M39 187Q100 206 165 187L163 205Q100 224 42 205Z" ${W}/><path d="M43 199Q100 217 162 199L161 203Q100 221 44 203Z" fill="#c3c8dc"/>
+    <g class="sash"><path d="M108 206L96 232l13 5 9-27z" ${W}/><path d="M116 206l14 27 12-7-15-23z" ${W}/><path d="M107 213l-2.500 5.500 8 3 3-8.500zM121 212l3.500 6.500 6-4-3.500-6z" fill="#c3c8dc"/></g><rect x="105" y="194" width="19" height="18" rx="6" ${W}/><path d="M108 205.500h13v1.500q0 2.500-3 2.500h-7q-3 0-3-2.500z" fill="#c3c8dc"/>
+    <g class="head">${FACE}</g>
+    ${fin('arm-back',54,160)}${fin('arm-front',150,160)}
    </g>
-   <g transform="translate(108 34) scale(1 .34)" class="stars"><g class="orbit" fill="#ffe27a" stroke="${INK}" stroke-width="3">${[0,120,240].map(a=>`<path transform="rotate(${a}) translate(46 0) scale(1.5)" d="M0-11l3 7 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1z"/>`).join('')}</g></g>
-   <g class="ice"><path d="M52 34L96 10l54 14 38 62-12 92-22 66-56 10-62-14-18-78 14-76z" fill="#bfe9ff" fill-opacity=".52" stroke="#f2fbff" stroke-width="5" stroke-linejoin="round"/><path d="M48 76l22-30M58 108l34-50M150 196l16-30" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".8"/></g>
-   <g class="drips" fill="#5bb8ff"><path d="M70 60q-9 15 0 17t0-17zM160 100q-9 15 0 17t0-17zM96 150q-9 15 0 17t0-17zM158 176q-9 15 0 17t0-17zM58 190q-9 15 0 17t0-17z"/></g>
-   <g class="smoke" fill="#4a3f46"><circle cx="78" cy="42" r="14"/><circle cx="118" cy="24" r="19"/><circle cx="156" cy="50" r="12"/></g>
+   <g transform="translate(102 24) scale(1 .34)" class="stars"><g class="orbit" fill="#ffe27a" stroke="${INK}" stroke-width="3">${[0,120,240].map(a=>`<path transform="rotate(${a}) translate(64 0) scale(1.7)" d="M0-11l3 7 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1z"/>`).join('')}</g></g>
+   <g class="ice"><path d="M40 20L92-4l64 12 44 60-4 104-26 76-62 12-64-14-30-86 6-84z" fill="#bfe9ff" fill-opacity=".52" stroke="#f2fbff" stroke-width="5" stroke-linejoin="round"/><path d="M36 66l26-34M32 112l32-46M158 200l18-32" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".8"/></g>
+   <g class="drips" fill="#5bb8ff"><path d="M54 60q-9 15 0 17t0-17zM168 100q-9 15 0 17t0-17zM96 160q-9 15 0 17t0-17zM150 180q-9 15 0 17t0-17zM48 180q-9 15 0 17t0-17z"/></g>
+   <g class="smoke" fill="#4a3f46"><circle cx="66" cy="32" r="14"/><circle cx="106" cy="12" r="19"/><circle cx="150" cy="38" r="12"/></g>
   </g></svg>`;
 }
 /* round portrait for panels */
-const bust=(kind,bg)=>`<svg class="big" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="98" fill="${bg}"/><g transform="translate(-12 18)">${LOOK[kind].head}</g></svg>`;
+let bustN=0;
+const bust=c=>{const id='bu'+(++bustN);return `<svg class="big" viewBox="0 0 200 200" aria-hidden="true"><clipPath id="${id}"><circle cx="100" cy="100" r="98"/></clipPath><circle cx="100" cy="100" r="98" fill="#f3d9a4"/><g clip-path="url(#${id})"><g transform="translate(-18 -4) scale(1.1)">${torso(c)}${FACE}</g></g></svg>`};
+/* a row of colour buttons; taken colours can't be picked */
+function swatches(el,now,taken,cb){
+  el.className='swatches';el.innerHTML='';
+  for(const k in PENGUINS){
+    const b=document.createElement('button');b.type='button';b.className='swatch';b.style.setProperty('--c',PENGUINS[k]);b.dataset.color=k;
+    b.setAttribute('aria-label',k[0].toUpperCase()+k.slice(1)+' penguin');b.setAttribute('aria-pressed',String(k===now));
+    b.disabled=taken.includes(k);b.onclick=()=>cb(k);el.append(b);
+  }
+}
