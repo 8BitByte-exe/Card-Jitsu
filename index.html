@@ -321,10 +321,19 @@ body:not(.tv) .board:not(.tall) .fighter{bottom:220px;height:420px}
 .swatch[aria-pressed="true"]{box-shadow:0 0 0 3px var(--wood2),0 0 0 6px var(--paper)}
 .swatch:focus-visible{outline:3px solid var(--gold);outline-offset:6px}
 .swatch:disabled{opacity:.25;cursor:not-allowed}
+.hatpick{width:66px;height:50px;padding:3px;border-radius:10px;border:3px solid #140905;background:#8a5a32;flex:none}
+.hatpick svg{display:block;width:100%;height:100%}
+.hatpick[aria-pressed="true"]{box-shadow:0 0 0 3px var(--wood2),0 0 0 6px var(--paper)}
+.hatpick:focus-visible{outline:3px solid var(--gold);outline-offset:6px}
+#homeHats,#padPick:has(.hatpick){display:grid;grid-template-columns:repeat(5,minmax(0,66px));gap:12px}
+#padPick .hatpick,#homeHats .hatpick{width:100%}
+#padColors:not([hidden]){display:grid;gap:12px}
+.pair .hatpick{width:100%;height:34px;padding:2px}
+.pair .swatches:has(.hatpick){display:grid;grid-template-columns:repeat(3,minmax(0,50px));width:100%}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;width:100%}
 .pair>div{display:grid;gap:8px;justify-items:center;align-content:start}
 .pair .swatch{width:34px;height:34px}
-.mini-peng{height:min(150px,24vh);aspect-ratio:200/260}
+.mini-peng{margin-top:24px;height:min(150px,19vh);aspect-ratio:200/260}
 .mini-peng svg,.padpeng svg{width:100%;height:100%;overflow:visible}
 .padpeng{height:min(210px,30vh);aspect-ratio:200/260}
 
@@ -374,6 +383,8 @@ body:not(.tv) .board:not(.tall) .fighter{bottom:220px;height:420px}
 .lobbystage .stand.a{left:7%}.lobbystage .stand.b{right:7%;transform:scaleX(-1)}
 .stand.empty *{animation:none!important}
 .stand.empty{opacity:.3;filter:grayscale(1) brightness(.7)}
+/* tall hats show in front of the panel's corners */
+.lobbystage .stand{z-index:3}
 .seatname{position:absolute;bottom:6px;z-index:2;background:#140905d9;border:1.5px solid #b9814a;border-radius:6px;padding:2px 14px;font:400 clamp(12px,1.8vw,24px) var(--display);max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .seatname.a{left:7%}.seatname.b{right:7%}
 .lobbynote{text-align:center;font-weight:900;color:var(--muted)}
@@ -425,6 +436,10 @@ body:not(.tv) .board:not(.tall) .fighter{bottom:220px;height:420px}
   .padwrap>.ledge{grid-area:hand;align-self:end}
   #padLock{grid-area:lock}
   #padHand{min-height:0}
+  /* room above for tall hats */
+  .padpeng{height:min(180px,46vh);margin-top:24px}
+  .padwrap:has(#padColors:not([hidden])){grid-template-areas:"bar bar" "arena state" "arena look";grid-template-rows:auto auto minmax(0,1fr)}
+  #padColors{grid-area:look;align-self:center}
   #padHand .card{--cw:min(84px,9vw,22vh)}
   .padarena .card{--cw:min(90px,16vw,24vh)}
 }
@@ -463,6 +478,10 @@ body:not(.tv) .board:not(.tall) .fighter{bottom:220px;height:420px}
     <section class="friend">
       <h2>Your penguin</h2>
       <div id="homeColor"></div>
+    </section>
+    <section class="friend">
+      <h2>Closet</h2>
+      <div id="homeHats"></div>
     </section>
     <section class="friend">
       <h2>Face to face</h2>
@@ -3014,7 +3033,7 @@ const dojoBG=()=>'<img class="dojo" src="assets/dojo.webp" alt="" draggable="fal
 
 const INK='#160d14';
 const O=`stroke="${INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`;
-/* one penguin for everybody: colour is the only thing that changes */
+/* one penguin for everybody: only colour and hat change */
 const PENGUINS={red:'#e2483f',orange:'#f5862c',yellow:'#f6c63a',green:'#46ab52',teal:'#25aba4',blue:'#3f86e8',purple:'#8f5bd0',pink:'#f07fb0',brown:'#9a6540',lime:'#a5cf3c'};
 const SENSEI='#6f7694';                       /* only Sensei wears this one */
 const CREAM='#fff6e0',ORANGE='#ffa52e',ORANGE_LOW='#e37d1c';
@@ -3059,7 +3078,32 @@ const BROWS=`<g transform="translate(0 10)"><g class="brow brow-back"><path d="$
 const HAT_SHAPE='M104 0Q128 24 176 55Q180 61 170 63Q140 71 104 71Q66 71 37 62Q28 59 33 54Q78 26 104 0Z';
 const HAT=`<g class="hat" transform="translate(0 -4)"><path d="${HAT_SHAPE}" fill="#e3b457"/><path d="M104 0Q78 26 33 54Q28 59 37 62Q52 66 68 68Q76 36 104 0Z" fill="#bd8a37"/>
   <path d="M106 14Q122 30 150 47" fill="none" stroke="#ffdf96" stroke-width="5" stroke-linecap="round"/><path d="${HAT_SHAPE}" fill="none" ${O}/></g>`;
-function fighterSVG(c){
+/* the closet: hats any player can wear. Each is drawn on the penguin's head (its top is near 103,34, brims sit near y=56);
+   `top` is its highest point, so portraits and the ice block leave room. Sensei's straw hat is his alone */
+let hatN=0;
+/* one outlined piece, with its shading and trim clipped to its shape */
+const piece=(d,fill,inner='')=>{const id='ha'+(++hatN);return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${fill}"/><g clip-path="url(#${id})">${inner}</g><path d="${d}" fill="none" ${O}/>`};
+const fill=(d,c)=>`<path d="${d}" fill="${c}"/>`;
+const shine=(d,c='#fff',o=.45)=>`<path d="${d}" fill="none" stroke="${c}" stroke-opacity="${o}" stroke-width="5" stroke-linecap="round"/>`;
+const pom=(x,y,r)=>piece(`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`,'#fbfbf6',fill(`M${x-r-2} ${y-r}h${r*.8}q-2 ${r*1.3} ${r*1.6} ${r*1.6}v${r}h${-r*3}z`,'#c9d0e0'));
+const CUFF='M68 37Q104 46 139 37Q145 39 143 50Q142 56 136 57Q104 66 71 57Q65 56 64 50Q62 39 68 37Z';
+const starAt=(x,y,k)=>`<path transform="translate(${x} ${y}) scale(${k})" d="M0-11l3 7 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1z" fill="#ffd45e"/>`;
+const HATS={
+ none:{name:'No hat',top:34},
+ beanie:{name:'Beanie',top:-10,draw:()=>piece('M70 48C68 16 86 4 104 4C122 4 140 16 138 48Q104 58 70 48Z','#25aba4',fill('M60 0H92C80 14 78 34 82 60H60Z',dark('#25aba4'))+fill('M64 22Q104 34 146 22V32Q104 44 64 32Z','#fff6e0'))+piece(CUFF,'#fff6e0',fill('M58 30H80Q78 46 84 66H58Z','#dcc9a6')+shine('M98 48v8M112 48v8M126 46v8','#dcc9a6',1))+pom(104,1,10)},
+ santa:{name:'Santa hat',wide:1,top:-20,draw:()=>piece('M138 46C136 10 110-20 74-15C50-12 38 6 36 26C50 14 62 15 69 22C71 30 70 38 70 46Q104 56 138 46Z','#e2483f',fill('M70 60C68 30 74 14 92 0C70-6 50 4 40 24L30 30V60Z',dark('#e2483f'))+shine('M104 0Q120 10 126 26'))+piece(CUFF,'#fbfbf6',fill('M58 30H80Q78 46 84 66H58Z','#c9d0e0'))+pom(37,29,10)},
+ party:{name:'Party hat',top:-38,draw:()=>piece('M104-28L136 50Q104 62 72 50Z','#f07fb0',fill('M70-8L104-16L140 0V-34H70ZM60 22Q100 26 146 6V26Q100 46 60 40Z','#ffd45e')+`<path d="M104-28L72 50L82 60Q86 20 104-28Z" fill="#5b1f4a" fill-opacity=".28"/>`+shine('M110-2L122 28'))+pom(104,-28,9)},
+ tophat:{name:'Top hat',top:-26,draw:()=>piece('M74 50L68-17Q104-31 140-17L134 50Q104 60 74 50Z','#4a4560',fill('M60-30H88Q82 10 90 64H60Z','#322d45')+fill('M66 28Q104 40 142 28V44Q104 56 66 44Z','#e2483f')+shine('M122-10L119 18'))+piece('M52 43Q104 62 156 43Q164 43 161 51Q152 63 104 67Q56 63 47 51Q44 43 52 43Z','#4a4560',fill('M40 36H76Q74 54 84 70H40Z','#322d45'))},
+ crown:{name:'Crown',top:-6,draw:()=>piece('M69 54L60 6L84 26L104-4L124 26L148 6L139 54Q104 66 69 54Z','#f6c63a',fill('M56 0L84 26Q80 46 88 68H56ZM104-6L96 34L110 26Z','#d3952a')+fill('M60 42Q104 54 148 42V50Q104 62 60 50Z','#fff0a8'))+`<g stroke="${INK}" stroke-width="3.5"><circle cx="104" cy="35" r="6.5" fill="#e2483f"/><circle cx="83" cy="36" r="4.5" fill="#3f86e8"/><circle cx="126" cy="35" r="4.5" fill="#3f86e8"/></g>`},
+ chef:{name:'Chef hat',top:-24,draw:()=>piece('M74 42C48 40 44 10 67 4C70-18 96-26 107-14C122-26 146-14 143 5C164 12 160 40 134 42Q104 52 74 42Z','#fbfbf6',fill('M40-24H78Q62 4 80 20Q74 34 84 54H40Z','#c9d0e0')+shine('M96 14Q98 24 96 32M116 14Q115 24 117 32','#c9d0e0',1))+piece('M73 34Q104 44 135 34L138 54Q104 65 70 54Z','#fbfbf6',fill('M60 26H84Q82 46 88 68H60Z','#c9d0e0'))},
+ cowboy:{name:'Cowboy hat',wide:1,top:-12,draw:()=>piece('M72 50C70 16 76-10 90-10Q104 2 118-10C132-10 138 16 136 50Q104 60 72 50Z','#c2834a',fill('M60-14H94Q82 12 88 64H60Z','#955b2f')+fill('M66 30Q104 42 142 30V42Q104 54 66 42Z','#5a3018')+shine('M121 0Q126 10 126 20'))+piece('M29 30Q46 50 104 49Q162 50 179 30Q187 28 184 39Q170 65 104 67Q38 65 24 39Q21 28 29 30Z','#c2834a',fill('M16 20H60Q58 50 80 72H16Z','#955b2f')+shine('M130 56Q154 53 168 45'))},
+ wizard:{name:'Wizard hat',top:-42,draw:()=>piece('M70 50C80 22 86-14 70-40C102-38 130 6 138 50Q104 60 70 50Z','#5b4bc4',fill('M60-44H76C100-10 84 30 90 64H60Z','#41349a')+starAt(107,24,.95)+starAt(98,-8,.6)+starAt(125,40,.5))+piece('M46 42Q104 60 162 42Q170 42 166 51Q152 65 104 68Q56 65 42 51Q38 42 46 42Z','#5b4bc4',fill('M34 34H74Q72 54 84 72H34Z','#41349a')+shine('M126 58Q144 55 154 51'))},
+ viking:{name:'Viking helmet',wide:1,top:-12,draw:()=>piece('M78 36C52 38 36 20 40-10C48 8 62 12 82 12Z',CREAM,fill('M30 6Q48 30 84 26V44H30Z','#dcc9a6'))+piece('M130 36C156 38 172 20 168-10C160 8 146 12 126 12Z',CREAM,fill('M178 6Q160 30 124 26V44H178Z','#dcc9a6'))+piece('M69 52C67 14 84 0 104 0C124 0 141 14 139 52Q104 62 69 52Z','#a9b3c9',fill('M60-4H94C82 12 80 34 86 64H60Z','#7d87a3')+fill('M98-4H112V64H98Z','#f2bb3c')+shine('M122 12Q129 20 130 30'))+piece('M68 40Q104 50 140 40L141 54Q104 65 67 54Z','#f2bb3c',fill('M58 32H82Q80 48 88 68H58Z','#c98d22'))}
+};
+const hatOk=h=>typeof h==='string'&&Object.hasOwn(HATS,h);
+const wear=h=>hatOk(h)&&HATS[h].draw?`<g class="hat">${HATS[h].draw()}</g>`:'';
+const hatTop=h=>hatOk(h)?HATS[h].top:34;
+function fighterSVG(c,hat){
   const foot=(x,t)=>`<g class="${t}"><path d="M${x-20} 248q-6-20 14-24 26-1 34 24z" fill="${ORANGE}" ${O}/><path d="M${x-19} 245.500q-1-4 0-7 20 4 41 0l4 7z" fill="${ORANGE_LOW}"/></g>`;
   /* the outline is left open at the shoulder, so the fin grows out of the body */
   const FIN='M-9.5-16Q20-21 52-13Q72-7 69 5Q62 18 36 18Q14 20-9.5 16';
@@ -3067,6 +3111,8 @@ function fighterSVG(c){
   const fin=(cls,x,y)=>`<g class="${cls}"><g transform="translate(${x} ${y}) scale(.85)"><path d="${FIN}Q-18 0-9.5-16Z" fill="${c}"/><path d="M12 19Q42 11 69 1Q68 18 36 18Z" fill="${dark(c)}"/><path d="${LINE[cls]}" fill="none" ${O}/></g></g>`;
   /* everyone wears white; Sensei is a master, so his belt is black, with a lighter edge to keep its folds visible */
   const master=c===SENSEI,W=`fill="${master?'#2d2a38':'#fff'}" ${O}`,FOLD=master?'#5a566e':'#c3c8dc';
+  /* the ice block grows upward to cover a tall hat */
+  const k=Math.max(1,(274-hatTop(hat))/268),ice=master?'translate(0 -12) scale(1 1.05)':`translate(0 ${(264*(1-k)).toFixed(1)}) scale(1 ${k.toFixed(3)})`;
   return `<svg viewBox="0 0 200 260" aria-hidden="true">
   <ellipse cx="102" cy="249" rx="68" ry="9" fill="#000" opacity=".28"/>
   <g class="rig">
@@ -3075,19 +3121,19 @@ function fighterSVG(c){
     ${torso(c)}
     <path d="M39 187Q100 206 165 187L163 205Q100 224 42 205Z" ${W}/><path d="M43 199Q100 217 162 199L161 203Q100 221 44 203Z" fill="${FOLD}"/>
     <g class="sash"><path d="M108 206L96 232l13 5 9-27z" ${W}/><path d="M116 206l14 27 12-7-15-23z" ${W}/><path d="M107 213l-2.500 5.500 8 3 3-8.500zM121 212l3.500 6.500 6-4-3.500-6z" fill="${FOLD}"/></g><rect x="105" y="194" width="19" height="18" rx="6" ${W}/><path d="M108 205.500h13v1.500q0 2.500-3 2.500h-7q-3 0-3-2.500z" fill="${FOLD}"/>
-    ${master?'':`<g class="head">${FACE}</g>`}
+    ${master?'':`<g class="head">${FACE}${wear(hat)}</g>`}
     ${fin('arm-back',54,160)}${fin('arm-front',150,160)}
     ${master?`<g class="head">${BEARD}${FACE}${BROWS}${HAT}</g>`:''}
    </g>
    <g transform="translate(102 24) scale(1 .34)" class="stars"><g class="orbit" fill="#ffe27a" stroke="${INK}" stroke-width="3">${[0,120,240].map(a=>`<path transform="rotate(${a}) translate(64 0) scale(1.7)" d="M0-11l3 7 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1z"/>`).join('')}</g></g>
-   <g class="ice"${master?' transform="translate(0 -12) scale(1 1.05)"':''}><path d="M40 20L92-4l64 12 44 60-4 104-26 76-62 12-64-14-30-86 6-84z" fill="#bfe9ff" fill-opacity=".52" stroke="#f2fbff" stroke-width="5" stroke-linejoin="round"/><path d="M36 66l26-34M32 112l32-46M158 200l18-32" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".8"/></g>
+   <g class="ice" transform="${ice}"><path d="M40 20L92-4l64 12 44 60-4 104-26 76-62 12-64-14-30-86 6-84z" fill="#bfe9ff" fill-opacity=".52" stroke="#f2fbff" stroke-width="5" stroke-linejoin="round"/><path d="M36 66l26-34M32 112l32-46M158 200l18-32" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".8"/></g>
    <g class="drips" fill="#5bb8ff"><path d="M54 60q-9 15 0 17t0-17zM168 100q-9 15 0 17t0-17zM96 160q-9 15 0 17t0-17zM150 180q-9 15 0 17t0-17zM48 180q-9 15 0 17t0-17z"/></g>
    <g class="smoke" fill="#4a3f46"><circle cx="66" cy="32" r="14"/><circle cx="106" cy="12" r="19"/><circle cx="150" cy="38" r="12"/></g>
   </g></svg>`;
 }
-/* round portrait for panels */
+/* round portrait for panels; it moves down to fit a hat */
 let bustN=0;
-const bust=c=>{const id='bu'+(++bustN);return `<svg class="big" viewBox="0 0 200 200" aria-hidden="true"><clipPath id="${id}"><circle cx="100" cy="100" r="98"/></clipPath><circle cx="100" cy="100" r="98" fill="#f3d9a4"/><g clip-path="url(#${id})"><g transform="${c===SENSEI?'translate(-2 12) scale(1)':'translate(-18 -4) scale(1.1)'}">${torso(c)}${c===SENSEI?BEARD:''}${FACE}${c===SENSEI?BROWS+HAT:''}</g></g></svg>`};
+const bust=(c,hat)=>{const id='bu'+(++bustN),bare=!wear(hat);return `<svg class="big" viewBox="0 0 200 200" aria-hidden="true"><clipPath id="${id}"><circle cx="100" cy="100" r="98"/></clipPath><circle cx="100" cy="100" r="98" fill="#f3d9a4"/><g clip-path="url(#${id})"><g transform="${c===SENSEI?'translate(-2 12) scale(1)':bare?'translate(-18 -4) scale(1.1)':`translate(-3 ${Math.max(12,8-hatTop(hat))}) scale(1)`}">${torso(c)}${c===SENSEI?BEARD:''}${FACE}${c===SENSEI?BROWS+HAT:wear(hat)}</g></g></svg>`};
 /* a row of colour buttons; taken colours can't be picked */
 function swatches(el,now,taken,cb){
   el.className='swatches';el.innerHTML='';
@@ -3095,6 +3141,16 @@ function swatches(el,now,taken,cb){
     const b=document.createElement('button');b.type='button';b.className='swatch';b.style.setProperty('--c',PENGUINS[k]);b.dataset.color=k;
     b.setAttribute('aria-label',k[0].toUpperCase()+k.slice(1)+' penguin');b.setAttribute('aria-pressed',String(k===now));
     b.disabled=taken.includes(k);b.onclick=()=>cb(k);el.append(b);
+  }
+}
+/* the closet: a row of hat buttons */
+function hatRack(el,now,cb){
+  el.className='swatches';el.innerHTML='';
+  for(const k in HATS){
+    const b=document.createElement('button');b.type='button';b.className='hatpick';b.dataset.hat=k;b.title=HATS[k].name;
+    b.setAttribute('aria-label',HATS[k].name);b.setAttribute('aria-pressed',String(k===now));
+    b.innerHTML=`<svg viewBox="${HATS[k].wide?'18 '+(HATS[k].top-6)+' 172 ':'36 '+(k==='none'?-26:HATS[k].top-6)+' 136 '}${k==='none'?80:80-HATS[k].top}" aria-hidden="true">${wear(k)||'<g fill="none" stroke="#e9cfa0" stroke-width="9" stroke-linecap="round"><circle cx="104" cy="14" r="34"/><path d="M80 38L128-10"/></g>'}</svg>`;
+    b.onclick=()=>cb(k);el.append(b);
   }
 }
 
@@ -3350,11 +3406,12 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BELT_COLOR=[null,'#f4ecd8','#f0cd35','#ef8a2b','#35a86a','#3f7ae0','#d9434f','#8c55c9','#8a5a35','#14141a','#14141a'];
 
 const KEY='emberfrost-v2';
-let save={rank:0,xp:0,w:0,l:0,mute:false,music:true,deck:'all',color:'blue',color2:'red'};
+let save={rank:0,xp:0,w:0,l:0,mute:false,music:true,deck:'all',color:'blue',color2:'red',hat:'none',hat2:'none'};
 try{Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const otherColor=(...not)=>pick(Object.keys(PENGUINS).filter(k=>!not.includes(k)));
 if(!Object.hasOwn(PENGUINS,save.color))save.color='blue';
 if(!Object.hasOwn(PENGUINS,save.color2)||save.color2===save.color)save.color2=otherColor(save.color);
+for(const k of ['hat','hat2'])if(!hatOk(save[k]))save[k]='none';
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 
 let G=null,token=0,clock=null;
@@ -3372,11 +3429,11 @@ function dealOpponent(){
 }
 const beltLabel=()=>save.rank===10?'Ninja':save.rank?BELTS[save.rank]+' belt':'No belt yet';
 function info(i){
-  const color=PENGUINS[G.colors[i]]||SENSEI;
-  if(G.mode==='tv')return {color,name:G.names[i]||('Player '+(i+1)),sub:''};
-  if(G.mode==='pvp')return {color,name:'Player '+(i+1),sub:''};
-  if(i===0)return {color,name:'You',sub:beltLabel()};
-  return G.mode==='sensei'?{color,name:'Sensei',sub:'Master of the dojo'}:{color,name:'Rival',sub:'Computer'};
+  const color=PENGUINS[G.colors[i]]||SENSEI,hat=G.hats[i];
+  if(G.mode==='tv')return {color,hat,name:G.names[i]||('Player '+(i+1)),sub:''};
+  if(G.mode==='pvp')return {color,hat,name:'Player '+(i+1),sub:''};
+  if(i===0)return {color,hat,name:'You',sub:beltLabel()};
+  return G.mode==='sensei'?{color,hat,name:'Sensei',sub:'Master of the dojo'}:{color,hat,name:'Rival',sub:'Computer'};
 }
 const solo=()=>G.mode==='cpu'||G.mode==='sensei';
 function say(a,b=''){
@@ -3413,7 +3470,7 @@ function placeFighters(){
   for(const i of [0,1]){
     const n=info(i),f=fighter(i);
     f.className='fighter '+(i?'right':'left');
-    f.querySelector('.art').innerHTML=fighterSVG(n.color);
+    f.querySelector('.art').innerHTML=fighterSVG(n.color,n.hat);
     f.querySelector('.plate b').textContent=n.name;
     f.querySelector('.plate small').textContent=n.sub;
   }
@@ -3538,7 +3595,7 @@ function rivalChoose(){
 /* ---- a match ---- */
 function startDuel(mode){
   token++;stopClock();clearFx();startMusic();
-  G={mode,m:newMatch(),deck:deckFor(mode),colors:[save.color,mode==='sensei'?'':mode==='pvp'?save.color2:otherColor(save.color)],round:1,phase:'intro',turn:0,chosen:[null,null],used:[]};
+  G={mode,m:newMatch(),deck:deckFor(mode),colors:[save.color,mode==='sensei'?'':mode==='pvp'?save.color2:otherColor(save.color)],hats:[save.hat,mode==='pvp'?save.hat2:'none'],round:1,phase:'intro',turn:0,chosen:[null,null],used:[]};
   drawHand(G.m.p[0].hand,G.deck);dealOpponent();
   showScreen('duel');$('#tvCode').hidden=true;$('#btnFs').hidden=true;
   document.querySelectorAll('.ghost').forEach(g=>g.remove());
@@ -3718,7 +3775,7 @@ function show(html,cls=''){veil.className='veil '+cls;veil.innerHTML=html;veil.h
 const hide=()=>{veil.hidden=true;veil.innerHTML=''};
 function handoff(seat,note){
   const n=info(seat);
-  show(`<div class="panel">${bust(n.color)}<h2>Pass to Player ${seat+1}</h2><p>${note}</p><button class="btn primary" id="ok">Show my cards</button></div>`,'solid');
+  show(`<div class="panel">${bust(n.color,n.hat)}<h2>Pass to Player ${seat+1}</h2><p>${note}</p><button class="btn primary" id="ok">Show my cards</button></div>`,'solid');
   $('#ok').onclick=()=>{hide();say(`Player ${seat+1}, choose your card`);startClock()};
 }
 function ending(end,last){
@@ -3741,7 +3798,7 @@ function ending(end,last){
     :`${mode!=='pvp'&&w===1?'You hold':info(1-w).name+' holds'} only ${end.blocked} cards, and ${end.blocked} is blocked.`;
   later(()=>{
     const n=info(w);
-    show(`<div class="panel">${bust(n.color)}<h2>${title}</h2><p>${why}</p><div class="row" id="set"></div>${msg?`<p><b>${msg}</b></p>`:''}<p class="quiet">${last}</p>
+    show(`<div class="panel">${bust(n.color,n.hat)}<h2>${title}</h2><p>${why}</p><div class="row" id="set"></div>${msg?`<p><b>${msg}</b></p>`:''}<p class="quiet">${last}</p>
       <div class="row"><button class="btn primary" id="again">Play again</button><button class="btn" id="dojo">Back to dojo</button></div></div>`);
     (end.set||[]).forEach(c=>$('#set').append(cardEl(c)));
     $('#again').onclick=()=>{hide();startDuel(mode)};
@@ -3773,12 +3830,28 @@ function setColor(k){
   persist();SFX.flip();home();
   $('#homeColor [aria-pressed="true"]').focus({preventScroll:true});
 }
+function setHat(k){
+  save.hat=k;persist();SFX.flip();home();
+  $('#homeHats [aria-pressed="true"]').focus({preventScroll:true});
+}
+/* where space is tight, colours and hats share one spot behind two tabs */
+let lookTab='color';
+const LOOK_TABS='<div class="opts looktabs"><button class="btn small" type="button" data-look="color">Color</button><button class="btn small" type="button" data-look="hat">Hats</button></div>';
+function lookTabs(root,redraw){
+  root.querySelectorAll('[data-look]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.look===lookTab));b.onclick=()=>{lookTab=b.dataset.look;redraw()}});
+}
 function pickPair(){
-  show(`<div class="panel"><h2>Choose your penguins</h2>
+  show(`<div class="panel"><h2>Choose your penguins</h2>${LOOK_TABS}
     <div class="pair"><div><div class="mini-peng" id="pp0"></div><b>Player 1</b><div id="ps0"></div></div><div><div class="mini-peng" id="pp1"></div><b>Player 2</b><div id="ps1"></div></div></div>
     <div class="row"><button class="btn primary" id="ok">Start</button><button class="btn" id="no">Cancel</button></div></div>`);
   const draw=()=>{
-    $('#pp0').innerHTML=fighterSVG(PENGUINS[save.color]);$('#pp1').innerHTML=fighterSVG(PENGUINS[save.color2]);
+    lookTabs(veil,draw);
+    $('#pp0').innerHTML=fighterSVG(PENGUINS[save.color],save.hat);$('#pp1').innerHTML=fighterSVG(PENGUINS[save.color2],save.hat2);
+    if(lookTab==='hat'){
+      hatRack($('#ps0'),save.hat,k=>{save.hat=k;persist();draw()});
+      hatRack($('#ps1'),save.hat2,k=>{save.hat2=k;persist();draw()});
+      return;
+    }
     swatches($('#ps0'),save.color,[save.color2],k=>{save.color=k;persist();draw()});
     swatches($('#ps1'),save.color2,[save.color],k=>{save.color2=k;persist();draw()});
   };
@@ -3831,9 +3904,10 @@ function deckCard(c,n,from){
 /* ---- home ---- */
 function home(){
   const r=save.rank;
-  $('#homeHare').innerHTML=fighterSVG(PENGUINS[save.color]);
+  $('#homeHare').innerHTML=fighterSVG(PENGUINS[save.color],save.hat);
   $('#homeOwl').innerHTML=fighterSVG(SENSEI);
   swatches($('#homeColor'),save.color,[],setColor);
+  hatRack($('#homeHats'),save.hat,setHat);
   $('#beltNow').textContent=beltLabel();
   $('#belts').innerHTML=BELTS.slice(1,10).map((n,i)=>`<li class="${r>i?'got':''}"><span class="belt" style="--c:${BELT_COLOR[i+1]}"></span>${n}</li>`).join('');
   let pct=100,note='Challenge Sensei to become a ninja.';
@@ -3994,7 +4068,7 @@ function hostMsg(conn,d){
       if([...MP.players.values()].filter(x=>x.online).length>=2){send(conn,{t:'full',why:'full'});return}
       p={pid,name,t:Date.now(),online:true,off:0,conn:null};MP.players.set(pid,p);
     }
-    if(MP.main.status==='lobby'){p.name=name;p.color=freeColor(d.color,pid)}
+    if(MP.main.status==='lobby'){p.name=name;p.color=freeColor(d.color,pid);p.hat=hatOk(d.hat)?d.hat:'none'}
     if(p.conn&&p.conn!==conn){const old=p.conn;p.conn=null;try{old.close()}catch(e){}}
     p.conn=conn;conn.__pid=pid;p.online=true;p.off=0;p.seen=Date.now();
     const s=MP.main.status==='play'?seatOf(pid):-1;
@@ -4008,6 +4082,7 @@ function hostMsg(conn,d){
   if(!p.online){p.online=true;p.off=0;const s=seatOf(pid);if(s>=0){MP.main.off[s]=false;hw({off:MP.main.off.slice()})}}
   if(d.t==='ping'){send(conn,{t:'pong'})}
   else if(d.t==='color'){if(MP.main.status==='lobby'&&freeColor(d.color,pid)===d.color)p.color=d.color;lobbyRender()}
+  else if(d.t==='hat'){if(MP.main.status==='lobby'&&hatOk(d.hat))p.hat=d.hat;lobbyRender()}
   else if(d.t==='pick'){hostPick(p,d)}
   else if(d.t==='leave'){hostGone(p)}
 }
@@ -4027,7 +4102,7 @@ function hostGone(p){
 function sendState(p){
   if(!MP||!p||!p.conn)return;
   const m=MP.main,seat=m.status==='lobby'?-1:seatOf(p.pid),live=G&&G.mode==='tv'&&seat>=0&&m.status!=='lobby';
-  send(p.conn,{t:'state',code:MP.code,color:p.color,taken:m.status==='lobby'?takenBy(p.pid):[],seat:seat>=0?seat:null,main:m,
+  send(p.conn,{t:'state',code:MP.code,color:p.color,hat:p.hat,taken:m.status==='lobby'?takenBy(p.pid):[],seat:seat>=0?seat:null,main:m,
     hand:live?G.m.p[seat].hand.map(c=>c.id):[],
     mine:live&&G.chosen[seat]?G.chosen[seat].id:null,
     left:m.phase==='choose'&&G?Math.max(0,G.deadline-Date.now()):0});
@@ -4062,7 +4137,8 @@ function lobbyRender(){
   }
   const pl=[...MP.players.values()].filter(p=>p.online).sort((a,b)=>a.t-b.t);
   for(const i of [0,1]){
-    const st=$('#lobbyStand'+i),k=pl[i]?pl[i].color:i?'red':'blue';if(st.dataset.color!==k){st.dataset.color=k;st.innerHTML=fighterSVG(PENGUINS[k])}
+    const st=$('#lobbyStand'+i),k=pl[i]?pl[i].color:i?'red':'blue',h=pl[i]?pl[i].hat:'none';
+    if(st.dataset.color!==k||st.dataset.hat!==h){st.dataset.color=k;st.dataset.hat=h;st.innerHTML=fighterSVG(PENGUINS[k],h)}
     $('#seatName'+i).textContent=pl[i]?pl[i].name:'Waiting…';
     st.classList.toggle('empty',!pl[i]);
   }
@@ -4078,7 +4154,7 @@ function hostBegin(){
   try{const f=document.documentElement.requestFullscreen;f&&f.call(document.documentElement).catch(()=>{})}catch(e){}
   for(const p of [...MP.players.values()])if(!pl.includes(p)){try{p.conn&&p.conn.close()}catch(e){}MP.players.delete(p.pid)}
   MP.seatPid=pl.map(p=>p.pid);
-  MP.main.seats=pl.map(p=>({name:p.name,color:p.color}));
+  MP.main.seats=pl.map(p=>({name:p.name,color:p.color,hat:p.hat}));
   hw({status:'play',phase:'intro',round:1,deck:save.deck,off:[false,false],bank:[[],[]],pend:noPend(),last:null,end:null,lk:[false,false]});
   startTv();
 }
@@ -4091,7 +4167,7 @@ function startTv(){
   token++;stopClock();clearFx();startMusic();
   const names=MP.main.seats.map((s,i)=>s.name||'Player '+(i+1));
   const deck=save.deck==='starter'?STARTER.map(i=>CARDS[i]):CARDS.slice();
-  G={mode:'tv',m:newMatch(),deck,round:1,phase:'intro',turn:0,chosen:[null,null],lock:[false,false],used:[],names,colors:MP.main.seats.map(s=>s.color),deadline:0};
+  G={mode:'tv',m:newMatch(),deck,round:1,phase:'intro',turn:0,chosen:[null,null],lock:[false,false],used:[],names,colors:MP.main.seats.map(s=>s.color),hats:MP.main.seats.map(s=>s.hat),deadline:0};
   showScreen('duel');
   $('#tvCode').hidden=false;$('#tvCode').textContent='Code '+MP.code;$('#btnFs').hidden=false;
   document.querySelectorAll('.ghost').forEach(g=>g.remove());
@@ -4191,7 +4267,7 @@ function tvEnding(end,last){
   hw({phase:'over',status:'over',end:{seat:w,reason,blocked:end.blocked||null,set:(end.set||[]).map(c=>c.id)},bank:G.m.p.map(p=>p.bank.map(c=>c.id))});
   later(()=>{
     const k=w==null?{color:PENGUINS.yellow}:info(w);
-    show(`<div class="panel">${bust(k.color)}<h2>${esc(title)}</h2><p>${esc(why)}</p><div class="row" id="set"></div>${last?`<p class="quiet">${esc(last)}</p>`:''}
+    show(`<div class="panel">${bust(k.color,k.hat)}<h2>${esc(title)}</h2><p>${esc(why)}</p><div class="row" id="set"></div>${last?`<p class="quiet">${esc(last)}</p>`:''}
       <div class="row"><button class="btn primary" id="again">Rematch</button><button class="btn" id="dojo">End match</button></div></div>`);
     (end.set||[]).forEach(c=>$('#set').append(cardEl(c)));
     $('#again').onclick=hostRematch;
@@ -4264,7 +4340,7 @@ function padConnect(first){
       });
       const conn=peer.connect(NETID+P.code,{reliable:true,serialization:'json'});
       P.conn=conn;
-      conn.on('open',()=>send(conn,{t:'join',pid:PID,name:P.name,color:save.color}));
+      conn.on('open',()=>send(conn,{t:'join',pid:PID,name:P.name,color:save.color,hat:save.hat}));
       conn.on('data',d=>padMsg(conn,d));
       conn.on('close',()=>{if(P.conn===conn)padLost()});
       conn.on('error',()=>{});
@@ -4287,7 +4363,7 @@ function padMsg(conn,d){
   const prev=P.hand.map(c=>c.id),m=d.main;
   P.online=true;P.tries=0;P.loaded=true;
   P.main=m;P.seat=d.seat;P.mine=d.mine;
-  P.color=Object.hasOwn(PENGUINS,d.color)?d.color:save.color;P.taken=Array.isArray(d.taken)?d.taken:[];
+  P.color=Object.hasOwn(PENGUINS,d.color)?d.color:save.color;P.hat=hatOk(d.hat)?d.hat:'none';P.taken=Array.isArray(d.taken)?d.taken:[];
   P.hand=(d.hand||[]).map(i=>CARDS[i]).filter(Boolean);
   P.fresh=P.hand.filter(c=>!prev.includes(c.id)).map(c=>c.id);
   if(P.sel!=null&&!P.hand.some(c=>c.id===P.sel))P.sel=null;
@@ -4362,7 +4438,7 @@ function padRender(){
   let arena=[],sig='none',lobby=false;
   if(seated){
     const op=1-seat;
-    const who=(el,i,tail)=>{el.innerHTML=bust(PENGUINS[m.seats[i]&&m.seats[i].color]||PENGUINS[i?'red':'blue'])+'<b></b>';el.querySelector('b').textContent=names[i]+tail};
+    const who=(el,i,tail)=>{el.innerHTML=bust(PENGUINS[m.seats[i]&&m.seats[i].color]||PENGUINS[i?'red':'blue'],m.seats[i]&&m.seats[i].hat)+'<b></b>';el.querySelector('b').textContent=names[i]+tail};
     who($('#padMe'),seat,' (you)');who($('#padOp'),op,'');
     $('#padRackMe').innerHTML=rackHTML(m.bank&&m.bank[seat]);$('#padRackOp').innerHTML=rackHTML(m.bank&&m.bank[op]);
     const opLocked=!!(m.lk&&m.lk[op]),opOff=!!(m.off&&m.off[op]);
@@ -4396,9 +4472,9 @@ function padRender(){
     if(m.phase!=='over')P.overSeen=false;
   }else if(!P.loaded)say2('Joining…');
   else if(seat==null&&m.status==='lobby'){
-    say2('You’re in!','Pick your penguin’s color while you wait for the host to start.');
-    lobby=true;sig='peng'+P.color;
-    const d=document.createElement('div');d.className='padpeng';d.innerHTML=fighterSVG(PENGUINS[P.color]);arena=[d];
+    say2('You’re in!','Pick a color and a hat while you wait for the host to start.');
+    lobby=true;sig='peng'+P.color+P.hat;
+    const d=document.createElement('div');d.className='padpeng';d.innerHTML=fighterSVG(PENGUINS[P.color],P.hat);arena=[d];
   }
   else if(seat==null)say2('This match is full','Two players are already fighting.');
   if(P.closed){say2('The host ended the match','Tap Leave to go back.');arena=[];sig='closed'}
@@ -4408,10 +4484,15 @@ function padRender(){
   }
   padArena(arena,sig);
   const cp=$('#padColors');cp.hidden=!lobby||!P.online||P.closed;
-  const cs=P.color+'|'+(P.taken||[]).join();
+  const drawLook=()=>{
+    const box=$('#padPick');lookTabs(cp,drawLook);
+    if(lookTab==='hat')hatRack(box,P.hat,k=>{save.hat=k;persist();SFX.flip();send(P.conn,{t:'hat',hat:k})});
+    else swatches(box,P.color,P.taken||[],k=>{save.color=k;persist();SFX.flip();send(P.conn,{t:'color',color:k})});
+  };
+  const cs=[P.color,P.hat,(P.taken||[]).join()].join('|');
   if(!cp.hidden&&cp.dataset.sig!==cs){
-    cp.dataset.sig=cs;
-    swatches(cp,P.color,P.taken||[],k=>{save.color=k;persist();SFX.flip();send(P.conn,{t:'color',color:k})});
+    if(!cp.firstChild)cp.innerHTML=LOOK_TABS+'<div id="padPick"></div>';
+    cp.dataset.sig=cs;drawLook();
   }
   padHand();
   padTime(P.end?P.end-Date.now():0);

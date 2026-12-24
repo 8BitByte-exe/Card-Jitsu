@@ -315,10 +315,19 @@ body:not(.tv) .board:not(.tall) .fighter{bottom:220px;height:420px}
 .swatch[aria-pressed="true"]{box-shadow:0 0 0 3px var(--wood2),0 0 0 6px var(--paper)}
 .swatch:focus-visible{outline:3px solid var(--gold);outline-offset:6px}
 .swatch:disabled{opacity:.25;cursor:not-allowed}
+.hatpick{width:66px;height:50px;padding:3px;border-radius:10px;border:3px solid #140905;background:#8a5a32;flex:none}
+.hatpick svg{display:block;width:100%;height:100%}
+.hatpick[aria-pressed="true"]{box-shadow:0 0 0 3px var(--wood2),0 0 0 6px var(--paper)}
+.hatpick:focus-visible{outline:3px solid var(--gold);outline-offset:6px}
+#homeHats,#padPick:has(.hatpick){display:grid;grid-template-columns:repeat(5,minmax(0,66px));gap:12px}
+#padPick .hatpick,#homeHats .hatpick{width:100%}
+#padColors:not([hidden]){display:grid;gap:12px}
+.pair .hatpick{width:100%;height:34px;padding:2px}
+.pair .swatches:has(.hatpick){display:grid;grid-template-columns:repeat(3,minmax(0,50px));width:100%}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;width:100%}
 .pair>div{display:grid;gap:8px;justify-items:center;align-content:start}
 .pair .swatch{width:34px;height:34px}
-.mini-peng{height:min(150px,24vh);aspect-ratio:200/260}
+.mini-peng{margin-top:24px;height:min(150px,19vh);aspect-ratio:200/260}
 .mini-peng svg,.padpeng svg{width:100%;height:100%;overflow:visible}
 .padpeng{height:min(210px,30vh);aspect-ratio:200/260}
 
@@ -368,6 +377,8 @@ body:not(.tv) .board:not(.tall) .fighter{bottom:220px;height:420px}
 .lobbystage .stand.a{left:7%}.lobbystage .stand.b{right:7%;transform:scaleX(-1)}
 .stand.empty *{animation:none!important}
 .stand.empty{opacity:.3;filter:grayscale(1) brightness(.7)}
+/* tall hats show in front of the panel's corners */
+.lobbystage .stand{z-index:3}
 .seatname{position:absolute;bottom:6px;z-index:2;background:#140905d9;border:1.5px solid #b9814a;border-radius:6px;padding:2px 14px;font:400 clamp(12px,1.8vw,24px) var(--display);max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .seatname.a{left:7%}.seatname.b{right:7%}
 .lobbynote{text-align:center;font-weight:900;color:var(--muted)}
@@ -419,6 +430,10 @@ body:not(.tv) .board:not(.tall) .fighter{bottom:220px;height:420px}
   .padwrap>.ledge{grid-area:hand;align-self:end}
   #padLock{grid-area:lock}
   #padHand{min-height:0}
+  /* room above for tall hats */
+  .padpeng{height:min(180px,46vh);margin-top:24px}
+  .padwrap:has(#padColors:not([hidden])){grid-template-areas:"bar bar" "arena state" "arena look";grid-template-rows:auto auto minmax(0,1fr)}
+  #padColors{grid-area:look;align-self:center}
   #padHand .card{--cw:min(84px,9vw,22vh)}
   .padarena .card{--cw:min(90px,16vw,24vh)}
 }
@@ -451,6 +466,10 @@ body:not(.tv) .board:not(.tall) .fighter{bottom:220px;height:420px}
     <section class="friend">
       <h2>Your penguin</h2>
       <div id="homeColor"></div>
+    </section>
+    <section class="friend">
+      <h2>Closet</h2>
+      <div id="homeHats"></div>
     </section>
     <section class="friend">
       <h2>Face to face</h2>

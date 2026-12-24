@@ -111,7 +111,7 @@ function hostMsg(conn,d){
       if([...MP.players.values()].filter(x=>x.online).length>=2){send(conn,{t:'full',why:'full'});return}
       p={pid,name,t:Date.now(),online:true,off:0,conn:null};MP.players.set(pid,p);
     }
-    if(MP.main.status==='lobby'){p.name=name;p.color=freeColor(d.color,pid)}
+    if(MP.main.status==='lobby'){p.name=name;p.color=freeColor(d.color,pid);p.hat=hatOk(d.hat)?d.hat:'none'}
     if(p.conn&&p.conn!==conn){const old=p.conn;p.conn=null;try{old.close()}catch(e){}}
     p.conn=conn;conn.__pid=pid;p.online=true;p.off=0;p.seen=Date.now();
     const s=MP.main.status==='play'?seatOf(pid):-1;
@@ -125,6 +125,7 @@ function hostMsg(conn,d){
   if(!p.online){p.online=true;p.off=0;const s=seatOf(pid);if(s>=0){MP.main.off[s]=false;hw({off:MP.main.off.slice()})}}
   if(d.t==='ping'){send(conn,{t:'pong'})}
   else if(d.t==='color'){if(MP.main.status==='lobby'&&freeColor(d.color,pid)===d.color)p.color=d.color;lobbyRender()}
+  else if(d.t==='hat'){if(MP.main.status==='lobby'&&hatOk(d.hat))p.hat=d.hat;lobbyRender()}
   else if(d.t==='pick'){hostPick(p,d)}
   else if(d.t==='leave'){hostGone(p)}
 }
@@ -144,7 +145,7 @@ function hostGone(p){
 function sendState(p){
   if(!MP||!p||!p.conn)return;
   const m=MP.main,seat=m.status==='lobby'?-1:seatOf(p.pid),live=G&&G.mode==='tv'&&seat>=0&&m.status!=='lobby';
-  send(p.conn,{t:'state',code:MP.code,color:p.color,taken:m.status==='lobby'?takenBy(p.pid):[],seat:seat>=0?seat:null,main:m,
+  send(p.conn,{t:'state',code:MP.code,color:p.color,hat:p.hat,taken:m.status==='lobby'?takenBy(p.pid):[],seat:seat>=0?seat:null,main:m,
     hand:live?G.m.p[seat].hand.map(c=>c.id):[],
     mine:live&&G.chosen[seat]?G.chosen[seat].id:null,
     left:m.phase==='choose'&&G?Math.max(0,G.deadline-Date.now()):0});
@@ -179,7 +180,8 @@ function lobbyRender(){
   }
   const pl=[...MP.players.values()].filter(p=>p.online).sort((a,b)=>a.t-b.t);
   for(const i of [0,1]){
-    const st=$('#lobbyStand'+i),k=pl[i]?pl[i].color:i?'red':'blue';if(st.dataset.color!==k){st.dataset.color=k;st.innerHTML=fighterSVG(PENGUINS[k])}
+    const st=$('#lobbyStand'+i),k=pl[i]?pl[i].color:i?'red':'blue',h=pl[i]?pl[i].hat:'none';
+    if(st.dataset.color!==k||st.dataset.hat!==h){st.dataset.color=k;st.dataset.hat=h;st.innerHTML=fighterSVG(PENGUINS[k],h)}
     $('#seatName'+i).textContent=pl[i]?pl[i].name:'Waiting…';
     st.classList.toggle('empty',!pl[i]);
   }
@@ -195,7 +197,7 @@ function hostBegin(){
   try{const f=document.documentElement.requestFullscreen;f&&f.call(document.documentElement).catch(()=>{})}catch(e){}
   for(const p of [...MP.players.values()])if(!pl.includes(p)){try{p.conn&&p.conn.close()}catch(e){}MP.players.delete(p.pid)}
   MP.seatPid=pl.map(p=>p.pid);
-  MP.main.seats=pl.map(p=>({name:p.name,color:p.color}));
+  MP.main.seats=pl.map(p=>({name:p.name,color:p.color,hat:p.hat}));
   hw({status:'play',phase:'intro',round:1,deck:save.deck,off:[false,false],bank:[[],[]],pend:noPend(),last:null,end:null,lk:[false,false]});
   startTv();
 }
@@ -208,7 +210,7 @@ function startTv(){
   token++;stopClock();clearFx();startMusic();
   const names=MP.main.seats.map((s,i)=>s.name||'Player '+(i+1));
   const deck=save.deck==='starter'?STARTER.map(i=>CARDS[i]):CARDS.slice();
-  G={mode:'tv',m:newMatch(),deck,round:1,phase:'intro',turn:0,chosen:[null,null],lock:[false,false],used:[],names,colors:MP.main.seats.map(s=>s.color),deadline:0};
+  G={mode:'tv',m:newMatch(),deck,round:1,phase:'intro',turn:0,chosen:[null,null],lock:[false,false],used:[],names,colors:MP.main.seats.map(s=>s.color),hats:MP.main.seats.map(s=>s.hat),deadline:0};
   showScreen('duel');
   $('#tvCode').hidden=false;$('#tvCode').textContent='Code '+MP.code;$('#btnFs').hidden=false;
   document.querySelectorAll('.ghost').forEach(g=>g.remove());
@@ -308,7 +310,7 @@ function tvEnding(end,last){
   hw({phase:'over',status:'over',end:{seat:w,reason,blocked:end.blocked||null,set:(end.set||[]).map(c=>c.id)},bank:G.m.p.map(p=>p.bank.map(c=>c.id))});
   later(()=>{
     const k=w==null?{color:PENGUINS.yellow}:info(w);
-    show(`<div class="panel">${bust(k.color)}<h2>${esc(title)}</h2><p>${esc(why)}</p><div class="row" id="set"></div>${last?`<p class="quiet">${esc(last)}</p>`:''}
+    show(`<div class="panel">${bust(k.color,k.hat)}<h2>${esc(title)}</h2><p>${esc(why)}</p><div class="row" id="set"></div>${last?`<p class="quiet">${esc(last)}</p>`:''}
       <div class="row"><button class="btn primary" id="again">Rematch</button><button class="btn" id="dojo">End match</button></div></div>`);
     (end.set||[]).forEach(c=>$('#set').append(cardEl(c)));
     $('#again').onclick=hostRematch;
@@ -381,7 +383,7 @@ function padConnect(first){
       });
       const conn=peer.connect(NETID+P.code,{reliable:true,serialization:'json'});
       P.conn=conn;
-      conn.on('open',()=>send(conn,{t:'join',pid:PID,name:P.name,color:save.color}));
+      conn.on('open',()=>send(conn,{t:'join',pid:PID,name:P.name,color:save.color,hat:save.hat}));
       conn.on('data',d=>padMsg(conn,d));
       conn.on('close',()=>{if(P.conn===conn)padLost()});
       conn.on('error',()=>{});
@@ -404,7 +406,7 @@ function padMsg(conn,d){
   const prev=P.hand.map(c=>c.id),m=d.main;
   P.online=true;P.tries=0;P.loaded=true;
   P.main=m;P.seat=d.seat;P.mine=d.mine;
-  P.color=Object.hasOwn(PENGUINS,d.color)?d.color:save.color;P.taken=Array.isArray(d.taken)?d.taken:[];
+  P.color=Object.hasOwn(PENGUINS,d.color)?d.color:save.color;P.hat=hatOk(d.hat)?d.hat:'none';P.taken=Array.isArray(d.taken)?d.taken:[];
   P.hand=(d.hand||[]).map(i=>CARDS[i]).filter(Boolean);
   P.fresh=P.hand.filter(c=>!prev.includes(c.id)).map(c=>c.id);
   if(P.sel!=null&&!P.hand.some(c=>c.id===P.sel))P.sel=null;
@@ -479,7 +481,7 @@ function padRender(){
   let arena=[],sig='none',lobby=false;
   if(seated){
     const op=1-seat;
-    const who=(el,i,tail)=>{el.innerHTML=bust(PENGUINS[m.seats[i]&&m.seats[i].color]||PENGUINS[i?'red':'blue'])+'<b></b>';el.querySelector('b').textContent=names[i]+tail};
+    const who=(el,i,tail)=>{el.innerHTML=bust(PENGUINS[m.seats[i]&&m.seats[i].color]||PENGUINS[i?'red':'blue'],m.seats[i]&&m.seats[i].hat)+'<b></b>';el.querySelector('b').textContent=names[i]+tail};
     who($('#padMe'),seat,' (you)');who($('#padOp'),op,'');
     $('#padRackMe').innerHTML=rackHTML(m.bank&&m.bank[seat]);$('#padRackOp').innerHTML=rackHTML(m.bank&&m.bank[op]);
     const opLocked=!!(m.lk&&m.lk[op]),opOff=!!(m.off&&m.off[op]);
@@ -513,9 +515,9 @@ function padRender(){
     if(m.phase!=='over')P.overSeen=false;
   }else if(!P.loaded)say2('Joining…');
   else if(seat==null&&m.status==='lobby'){
-    say2('You’re in!','Pick your penguin’s color while you wait for the host to start.');
-    lobby=true;sig='peng'+P.color;
-    const d=document.createElement('div');d.className='padpeng';d.innerHTML=fighterSVG(PENGUINS[P.color]);arena=[d];
+    say2('You’re in!','Pick a color and a hat while you wait for the host to start.');
+    lobby=true;sig='peng'+P.color+P.hat;
+    const d=document.createElement('div');d.className='padpeng';d.innerHTML=fighterSVG(PENGUINS[P.color],P.hat);arena=[d];
   }
   else if(seat==null)say2('This match is full','Two players are already fighting.');
   if(P.closed){say2('The host ended the match','Tap Leave to go back.');arena=[];sig='closed'}
@@ -525,10 +527,15 @@ function padRender(){
   }
   padArena(arena,sig);
   const cp=$('#padColors');cp.hidden=!lobby||!P.online||P.closed;
-  const cs=P.color+'|'+(P.taken||[]).join();
+  const drawLook=()=>{
+    const box=$('#padPick');lookTabs(cp,drawLook);
+    if(lookTab==='hat')hatRack(box,P.hat,k=>{save.hat=k;persist();SFX.flip();send(P.conn,{t:'hat',hat:k})});
+    else swatches(box,P.color,P.taken||[],k=>{save.color=k;persist();SFX.flip();send(P.conn,{t:'color',color:k})});
+  };
+  const cs=[P.color,P.hat,(P.taken||[]).join()].join('|');
   if(!cp.hidden&&cp.dataset.sig!==cs){
-    cp.dataset.sig=cs;
-    swatches(cp,P.color,P.taken||[],k=>{save.color=k;persist();SFX.flip();send(P.conn,{t:'color',color:k})});
+    if(!cp.firstChild)cp.innerHTML=LOOK_TABS+'<div id="padPick"></div>';
+    cp.dataset.sig=cs;drawLook();
   }
   padHand();
   padTime(P.end?P.end-Date.now():0);

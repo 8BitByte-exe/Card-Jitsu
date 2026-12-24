@@ -7,11 +7,12 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BELT_COLOR=[null,'#f4ecd8','#f0cd35','#ef8a2b','#35a86a','#3f7ae0','#d9434f','#8c55c9','#8a5a35','#14141a','#14141a'];
 
 const KEY='emberfrost-v2';
-let save={rank:0,xp:0,w:0,l:0,mute:false,music:true,deck:'all',color:'blue',color2:'red'};
+let save={rank:0,xp:0,w:0,l:0,mute:false,music:true,deck:'all',color:'blue',color2:'red',hat:'none',hat2:'none'};
 try{Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const otherColor=(...not)=>pick(Object.keys(PENGUINS).filter(k=>!not.includes(k)));
 if(!Object.hasOwn(PENGUINS,save.color))save.color='blue';
 if(!Object.hasOwn(PENGUINS,save.color2)||save.color2===save.color)save.color2=otherColor(save.color);
+for(const k of ['hat','hat2'])if(!hatOk(save[k]))save[k]='none';
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
 
 let G=null,token=0,clock=null;
@@ -29,11 +30,11 @@ function dealOpponent(){
 }
 const beltLabel=()=>save.rank===10?'Ninja':save.rank?BELTS[save.rank]+' belt':'No belt yet';
 function info(i){
-  const color=PENGUINS[G.colors[i]]||SENSEI;
-  if(G.mode==='tv')return {color,name:G.names[i]||('Player '+(i+1)),sub:''};
-  if(G.mode==='pvp')return {color,name:'Player '+(i+1),sub:''};
-  if(i===0)return {color,name:'You',sub:beltLabel()};
-  return G.mode==='sensei'?{color,name:'Sensei',sub:'Master of the dojo'}:{color,name:'Rival',sub:'Computer'};
+  const color=PENGUINS[G.colors[i]]||SENSEI,hat=G.hats[i];
+  if(G.mode==='tv')return {color,hat,name:G.names[i]||('Player '+(i+1)),sub:''};
+  if(G.mode==='pvp')return {color,hat,name:'Player '+(i+1),sub:''};
+  if(i===0)return {color,hat,name:'You',sub:beltLabel()};
+  return G.mode==='sensei'?{color,hat,name:'Sensei',sub:'Master of the dojo'}:{color,hat,name:'Rival',sub:'Computer'};
 }
 const solo=()=>G.mode==='cpu'||G.mode==='sensei';
 function say(a,b=''){
@@ -70,7 +71,7 @@ function placeFighters(){
   for(const i of [0,1]){
     const n=info(i),f=fighter(i);
     f.className='fighter '+(i?'right':'left');
-    f.querySelector('.art').innerHTML=fighterSVG(n.color);
+    f.querySelector('.art').innerHTML=fighterSVG(n.color,n.hat);
     f.querySelector('.plate b').textContent=n.name;
     f.querySelector('.plate small').textContent=n.sub;
   }
@@ -195,7 +196,7 @@ function rivalChoose(){
 /* ---- a match ---- */
 function startDuel(mode){
   token++;stopClock();clearFx();startMusic();
-  G={mode,m:newMatch(),deck:deckFor(mode),colors:[save.color,mode==='sensei'?'':mode==='pvp'?save.color2:otherColor(save.color)],round:1,phase:'intro',turn:0,chosen:[null,null],used:[]};
+  G={mode,m:newMatch(),deck:deckFor(mode),colors:[save.color,mode==='sensei'?'':mode==='pvp'?save.color2:otherColor(save.color)],hats:[save.hat,mode==='pvp'?save.hat2:'none'],round:1,phase:'intro',turn:0,chosen:[null,null],used:[]};
   drawHand(G.m.p[0].hand,G.deck);dealOpponent();
   showScreen('duel');$('#tvCode').hidden=true;$('#btnFs').hidden=true;
   document.querySelectorAll('.ghost').forEach(g=>g.remove());
@@ -375,7 +376,7 @@ function show(html,cls=''){veil.className='veil '+cls;veil.innerHTML=html;veil.h
 const hide=()=>{veil.hidden=true;veil.innerHTML=''};
 function handoff(seat,note){
   const n=info(seat);
-  show(`<div class="panel">${bust(n.color)}<h2>Pass to Player ${seat+1}</h2><p>${note}</p><button class="btn primary" id="ok">Show my cards</button></div>`,'solid');
+  show(`<div class="panel">${bust(n.color,n.hat)}<h2>Pass to Player ${seat+1}</h2><p>${note}</p><button class="btn primary" id="ok">Show my cards</button></div>`,'solid');
   $('#ok').onclick=()=>{hide();say(`Player ${seat+1}, choose your card`);startClock()};
 }
 function ending(end,last){
@@ -398,7 +399,7 @@ function ending(end,last){
     :`${mode!=='pvp'&&w===1?'You hold':info(1-w).name+' holds'} only ${end.blocked} cards, and ${end.blocked} is blocked.`;
   later(()=>{
     const n=info(w);
-    show(`<div class="panel">${bust(n.color)}<h2>${title}</h2><p>${why}</p><div class="row" id="set"></div>${msg?`<p><b>${msg}</b></p>`:''}<p class="quiet">${last}</p>
+    show(`<div class="panel">${bust(n.color,n.hat)}<h2>${title}</h2><p>${why}</p><div class="row" id="set"></div>${msg?`<p><b>${msg}</b></p>`:''}<p class="quiet">${last}</p>
       <div class="row"><button class="btn primary" id="again">Play again</button><button class="btn" id="dojo">Back to dojo</button></div></div>`);
     (end.set||[]).forEach(c=>$('#set').append(cardEl(c)));
     $('#again').onclick=()=>{hide();startDuel(mode)};
@@ -430,12 +431,28 @@ function setColor(k){
   persist();SFX.flip();home();
   $('#homeColor [aria-pressed="true"]').focus({preventScroll:true});
 }
+function setHat(k){
+  save.hat=k;persist();SFX.flip();home();
+  $('#homeHats [aria-pressed="true"]').focus({preventScroll:true});
+}
+/* where space is tight, colours and hats share one spot behind two tabs */
+let lookTab='color';
+const LOOK_TABS='<div class="opts looktabs"><button class="btn small" type="button" data-look="color">Color</button><button class="btn small" type="button" data-look="hat">Hats</button></div>';
+function lookTabs(root,redraw){
+  root.querySelectorAll('[data-look]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.look===lookTab));b.onclick=()=>{lookTab=b.dataset.look;redraw()}});
+}
 function pickPair(){
-  show(`<div class="panel"><h2>Choose your penguins</h2>
+  show(`<div class="panel"><h2>Choose your penguins</h2>${LOOK_TABS}
     <div class="pair"><div><div class="mini-peng" id="pp0"></div><b>Player 1</b><div id="ps0"></div></div><div><div class="mini-peng" id="pp1"></div><b>Player 2</b><div id="ps1"></div></div></div>
     <div class="row"><button class="btn primary" id="ok">Start</button><button class="btn" id="no">Cancel</button></div></div>`);
   const draw=()=>{
-    $('#pp0').innerHTML=fighterSVG(PENGUINS[save.color]);$('#pp1').innerHTML=fighterSVG(PENGUINS[save.color2]);
+    lookTabs(veil,draw);
+    $('#pp0').innerHTML=fighterSVG(PENGUINS[save.color],save.hat);$('#pp1').innerHTML=fighterSVG(PENGUINS[save.color2],save.hat2);
+    if(lookTab==='hat'){
+      hatRack($('#ps0'),save.hat,k=>{save.hat=k;persist();draw()});
+      hatRack($('#ps1'),save.hat2,k=>{save.hat2=k;persist();draw()});
+      return;
+    }
     swatches($('#ps0'),save.color,[save.color2],k=>{save.color=k;persist();draw()});
     swatches($('#ps1'),save.color2,[save.color],k=>{save.color2=k;persist();draw()});
   };
@@ -488,9 +505,10 @@ function deckCard(c,n,from){
 /* ---- home ---- */
 function home(){
   const r=save.rank;
-  $('#homeHare').innerHTML=fighterSVG(PENGUINS[save.color]);
+  $('#homeHare').innerHTML=fighterSVG(PENGUINS[save.color],save.hat);
   $('#homeOwl').innerHTML=fighterSVG(SENSEI);
   swatches($('#homeColor'),save.color,[],setColor);
+  hatRack($('#homeHats'),save.hat,setHat);
   $('#beltNow').textContent=beltLabel();
   $('#belts').innerHTML=BELTS.slice(1,10).map((n,i)=>`<li class="${r>i?'got':''}"><span class="belt" style="--c:${BELT_COLOR[i+1]}"></span>${n}</li>`).join('');
   let pct=100,note='Challenge Sensei to become a ninja.';
