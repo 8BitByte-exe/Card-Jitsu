@@ -151,6 +151,14 @@ h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance;l
 .orbit{transform-box:view-box;transform-origin:0 0;animation:orbit 1s linear infinite}
 @keyframes orbit{to{transform:rotate(360deg)}}
 .m-fierce,.m-hurt,.m-joy{display:none}
+/* Sensei's eyebrows */
+.brow{transform-box:view-box;transition:rotate .2s,translate .2s}
+.brow-back{transform-origin:90px 62px}.brow-front{transform-origin:126px 62px}
+.ready .brow,.cast .brow{translate:0 3px}
+.ready .brow-back,.cast .brow-back{rotate:15deg}.ready .brow-front,.cast .brow-front{rotate:-15deg}
+.hit .brow,.down .brow{translate:0 -3px}
+.hit .brow-back,.down .brow-back{rotate:-13deg}.hit .brow-front,.down .brow-front{rotate:13deg}
+.cheer .brow{translate:0 -4px}
 .cast .m-fierce,.hit .m-hurt,.down .m-hurt,.cheer .m-joy{display:inline}
 .cast .beak{transform:scale(1.1,.9)}.hit .beak{transform:scale(.86,1.1)}
 .cheer .beak{animation:chirp .42s ease-in-out infinite alternate}

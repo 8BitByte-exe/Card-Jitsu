@@ -157,6 +157,14 @@ h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance;l
 .orbit{transform-box:view-box;transform-origin:0 0;animation:orbit 1s linear infinite}
 @keyframes orbit{to{transform:rotate(360deg)}}
 .m-fierce,.m-hurt,.m-joy{display:none}
+/* Sensei's eyebrows */
+.brow{transform-box:view-box;transition:rotate .2s,translate .2s}
+.brow-back{transform-origin:90px 62px}.brow-front{transform-origin:126px 62px}
+.ready .brow,.cast .brow{translate:0 3px}
+.ready .brow-back,.cast .brow-back{rotate:15deg}.ready .brow-front,.cast .brow-front{rotate:-15deg}
+.hit .brow,.down .brow{translate:0 -3px}
+.hit .brow-back,.down .brow-back{rotate:-13deg}.hit .brow-front,.down .brow-front{rotate:13deg}
+.cheer .brow{translate:0 -4px}
 .cast .m-fierce,.hit .m-hurt,.down .m-hurt,.cheer .m-joy{display:inline}
 .cast .beak{transform:scale(1.1,.9)}.hit .beak{transform:scale(.86,1.1)}
 .cheer .beak{animation:chirp .42s ease-in-out infinite alternate}
@@ -3041,33 +3049,45 @@ const torso=c=>{const id='to'+(++torsoN),under='<ellipse cx="127" cy="127" rx="3
      <path d="${BELLY}" fill="${CREAM}"/><g clip-path="url(#${id}b)" fill="#dcc9a6">${under}</g>
      <path d="M112 46Q121 50 126 58" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="7" stroke-linecap="round"/></g>
     <path d="${CONE}" fill="none" ${O}/>`};
+/* Sensei's long white beard hangs from under the beak; his fluffy eyebrows sit over the eyes and move with his mood */
+const BEARD=`<g class="beard"><path d="M100 120Q126 134 150 120Q151 137 140 146Q146 158 136 168Q140 182 130 192Q134 208 124 218Q123 231 108 240Q113 226 106 216Q98 208 105 196Q96 184 105 172Q96 160 104 148Q96 134 100 120Z" fill="#fbfbf6" ${O}/>
+  <path d="M103 130Q102 140 108 149Q101 160 109 172Q101 184 110 196Q103 207 110 215Q115 223 113 232Q118 222 116 214Q108 207 115 196Q107 184 114 172Q106 160 113 148Q104 140 103 130Z" fill="#c9d0e0"/>
+  <path d="M126 142Q122 154 128 164M122 172Q120 182 124 190M119 200Q117 208 120 214" fill="none" stroke="#c9d0e0" stroke-width="3.5" stroke-linecap="round"/></g>`;
+const BROW='M108 60Q104 50 95 54Q87 47 80 55Q70 56 68 72Q75 67 80 68Q86 72 93 67Q102 71 108 60Z';
+const BROWS=`<g transform="translate(0 10)"><g class="brow brow-back"><path d="${BROW}" fill="#fbfbf6" ${O}/></g><g class="brow brow-front"><path d="${BROW}" transform="translate(216 0) scale(-1 1)" fill="#fbfbf6" ${O}/></g></g>`;
+/* Sensei's straw hat: the old master's mark. Same two-tone shading as the body, brim just above the eyes */
+const HAT_SHAPE='M104 0Q128 24 176 55Q180 61 170 63Q140 71 104 71Q66 71 37 62Q28 59 33 54Q78 26 104 0Z';
+const HAT=`<g class="hat" transform="translate(0 -4)"><path d="${HAT_SHAPE}" fill="#e3b457"/><path d="M104 0Q78 26 33 54Q28 59 37 62Q52 66 68 68Q76 36 104 0Z" fill="#bd8a37"/>
+  <path d="M106 14Q122 30 150 47" fill="none" stroke="#ffdf96" stroke-width="5" stroke-linecap="round"/><path d="${HAT_SHAPE}" fill="none" ${O}/></g>`;
 function fighterSVG(c){
   const foot=(x,t)=>`<g class="${t}"><path d="M${x-20} 248q-6-20 14-24 26-1 34 24z" fill="${ORANGE}" ${O}/><path d="M${x-19} 245.500q-1-4 0-7 20 4 41 0l4 7z" fill="${ORANGE_LOW}"/></g>`;
   /* the outline is left open at the shoulder, so the fin grows out of the body */
   const FIN='M-9.5-16Q20-21 52-13Q72-7 69 5Q62 18 36 18Q14 20-9.5 16';
   const LINE={'arm-back':'M10-18.500Q30-19 52-13Q72-7 69 5Q62 18 36 18Q14 20-9.5 16','arm-front':'M-9.5-16Q20-21 52-13Q72-7 69 5Q62 18 36 18Q22 19 10 18.500'};
   const fin=(cls,x,y)=>`<g class="${cls}"><g transform="translate(${x} ${y}) scale(.85)"><path d="${FIN}Q-18 0-9.5-16Z" fill="${c}"/><path d="M12 19Q42 11 69 1Q68 18 36 18Z" fill="${dark(c)}"/><path d="${LINE[cls]}" fill="none" ${O}/></g></g>`;
-  const W=`fill="#fff" ${O}`;
+  /* everyone wears white; Sensei is a master, so his belt is black, with a lighter edge to keep its folds visible */
+  const master=c===SENSEI,W=`fill="${master?'#2d2a38':'#fff'}" ${O}`,FOLD=master?'#5a566e':'#c3c8dc';
   return `<svg viewBox="0 0 200 260" aria-hidden="true">
   <ellipse cx="102" cy="249" rx="68" ry="9" fill="#000" opacity=".28"/>
   <g class="rig">
    ${foot(64,'foot-back')}${foot(130,'foot-front')}
    <g class="upper">
     ${torso(c)}
-    <path d="M39 187Q100 206 165 187L163 205Q100 224 42 205Z" ${W}/><path d="M43 199Q100 217 162 199L161 203Q100 221 44 203Z" fill="#c3c8dc"/>
-    <g class="sash"><path d="M108 206L96 232l13 5 9-27z" ${W}/><path d="M116 206l14 27 12-7-15-23z" ${W}/><path d="M107 213l-2.500 5.500 8 3 3-8.500zM121 212l3.500 6.500 6-4-3.500-6z" fill="#c3c8dc"/></g><rect x="105" y="194" width="19" height="18" rx="6" ${W}/><path d="M108 205.500h13v1.500q0 2.500-3 2.500h-7q-3 0-3-2.500z" fill="#c3c8dc"/>
-    <g class="head">${FACE}</g>
+    <path d="M39 187Q100 206 165 187L163 205Q100 224 42 205Z" ${W}/><path d="M43 199Q100 217 162 199L161 203Q100 221 44 203Z" fill="${FOLD}"/>
+    <g class="sash"><path d="M108 206L96 232l13 5 9-27z" ${W}/><path d="M116 206l14 27 12-7-15-23z" ${W}/><path d="M107 213l-2.500 5.500 8 3 3-8.500zM121 212l3.500 6.500 6-4-3.500-6z" fill="${FOLD}"/></g><rect x="105" y="194" width="19" height="18" rx="6" ${W}/><path d="M108 205.500h13v1.500q0 2.500-3 2.500h-7q-3 0-3-2.500z" fill="${FOLD}"/>
+    ${master?'':`<g class="head">${FACE}</g>`}
     ${fin('arm-back',54,160)}${fin('arm-front',150,160)}
+    ${master?`<g class="head">${BEARD}${FACE}${BROWS}${HAT}</g>`:''}
    </g>
    <g transform="translate(102 24) scale(1 .34)" class="stars"><g class="orbit" fill="#ffe27a" stroke="${INK}" stroke-width="3">${[0,120,240].map(a=>`<path transform="rotate(${a}) translate(64 0) scale(1.7)" d="M0-11l3 7 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1z"/>`).join('')}</g></g>
-   <g class="ice"><path d="M40 20L92-4l64 12 44 60-4 104-26 76-62 12-64-14-30-86 6-84z" fill="#bfe9ff" fill-opacity=".52" stroke="#f2fbff" stroke-width="5" stroke-linejoin="round"/><path d="M36 66l26-34M32 112l32-46M158 200l18-32" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".8"/></g>
+   <g class="ice"${master?' transform="translate(0 -12) scale(1 1.05)"':''}><path d="M40 20L92-4l64 12 44 60-4 104-26 76-62 12-64-14-30-86 6-84z" fill="#bfe9ff" fill-opacity=".52" stroke="#f2fbff" stroke-width="5" stroke-linejoin="round"/><path d="M36 66l26-34M32 112l32-46M158 200l18-32" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".8"/></g>
    <g class="drips" fill="#5bb8ff"><path d="M54 60q-9 15 0 17t0-17zM168 100q-9 15 0 17t0-17zM96 160q-9 15 0 17t0-17zM150 180q-9 15 0 17t0-17zM48 180q-9 15 0 17t0-17z"/></g>
    <g class="smoke" fill="#4a3f46"><circle cx="66" cy="32" r="14"/><circle cx="106" cy="12" r="19"/><circle cx="150" cy="38" r="12"/></g>
   </g></svg>`;
 }
 /* round portrait for panels */
 let bustN=0;
-const bust=c=>{const id='bu'+(++bustN);return `<svg class="big" viewBox="0 0 200 200" aria-hidden="true"><clipPath id="${id}"><circle cx="100" cy="100" r="98"/></clipPath><circle cx="100" cy="100" r="98" fill="#f3d9a4"/><g clip-path="url(#${id})"><g transform="translate(-18 -4) scale(1.1)">${torso(c)}${FACE}</g></g></svg>`};
+const bust=c=>{const id='bu'+(++bustN);return `<svg class="big" viewBox="0 0 200 200" aria-hidden="true"><clipPath id="${id}"><circle cx="100" cy="100" r="98"/></clipPath><circle cx="100" cy="100" r="98" fill="#f3d9a4"/><g clip-path="url(#${id})"><g transform="${c===SENSEI?'translate(-2 12) scale(1)':'translate(-18 -4) scale(1.1)'}">${torso(c)}${c===SENSEI?BEARD:''}${FACE}${c===SENSEI?BROWS+HAT:''}</g></g></svg>`};
 /* a row of colour buttons; taken colours can't be picked */
 function swatches(el,now,taken,cb){
   el.className='swatches';el.innerHTML='';
